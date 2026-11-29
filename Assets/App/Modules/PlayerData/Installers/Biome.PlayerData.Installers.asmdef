@@ -4,6 +4,8 @@
     "references": [
         "Biome.PlayerData",
         "Biome.PlayerData.Abstract",
+        "Biome.PlayerData.Events",
+        "Biome.EventBus.Abstract",
         "Biome.LocalStore.Abstract",
         "VContainer"
     ],

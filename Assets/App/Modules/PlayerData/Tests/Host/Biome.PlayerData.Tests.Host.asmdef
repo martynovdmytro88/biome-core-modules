@@ -4,7 +4,6 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Biome.PlayerData.Editor.Tests",
         "Biome.PlayerData",
         "Biome.PlayerData.Abstract",
         "Biome.PlayerData.Data",

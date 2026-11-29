@@ -130,7 +130,7 @@ namespace Biome.Utils.Commands.Tests
 
         private static readonly string[] s_packages =
         {
-            "com.biome.configs", GameStatesPackage, "com.biome.playerdata",
+            GameStatesPackage,
         };
 
         private static string ModulesAbs => BiomeUtilsPaths.Absolute(ModulesHome);

@@ -1,6 +1,0 @@
-namespace Biome.PlayerData.Events
-{
-    public readonly struct PlayerDataChangedEvent
-    {
-    }
-}

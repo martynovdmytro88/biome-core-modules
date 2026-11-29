@@ -1,8 +1,0 @@
-using Biome.Configs.Abstract;
-
-namespace Biome.Configs
-{
-    public sealed class ConfigsService
-    {
-    }
-}
