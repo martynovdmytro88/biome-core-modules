@@ -1,6 +1,6 @@
 {
-    "name": "Biome.EventBus.Tests.Host",
-    "rootNamespace": "Biome.EventBus.Tests.Host",
+    "name": "Biome.EventBus.Editor.Tests.Base",
+    "rootNamespace": "Biome.EventBus.Editor.Tests.Base",
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

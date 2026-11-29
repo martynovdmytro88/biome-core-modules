@@ -8,11 +8,16 @@ using Biome.EventBus.Data;
 namespace Biome.EventBus
 {
     /// <summary>
-    /// The production bus: synchronous, no package. Each bus takes a process-unique index; the typed channel of
+    /// The base bus: synchronous, main-thread only. Each bus takes a process-unique index; the typed channel of
     /// <c>TData</c> lives in <c>ChannelSlot&lt;TData&gt;</c> at that index, so the hot path is an array read with no
     /// Type lookup and no cast. The index is recycled on <see cref="Dispose"/> after every channel has cleared its slot.
+    /// A project takes it as is (through <see cref="EventBusFactory"/>), derives from it and overrides
+    /// <see cref="Publish{TData}"/> · <see cref="Subscribe{TData}"/> · <see cref="Channel{TData}"/> · <see cref="Dispose"/>
+    /// (call the base to keep delivery), or registers its own <see cref="IEventBus"/>. The channel machinery stays
+    /// internal: a publish through a channel obtained from <see cref="Channel{TData}"/> does not pass through an
+    /// override of <see cref="Publish{TData}"/>.
     /// </summary>
-    internal sealed class EventBus : IEventBus
+    public class EventBus : IEventBus
     {
         private static readonly object s_IndexLock = new object();
         private static readonly Stack<int> s_FreeIndices = new Stack<int>();
@@ -55,13 +60,13 @@ namespace Biome.EventBus
             }
         }
 
-        public IEvent<TData> Channel<TData>() where TData : struct
+        public virtual IEvent<TData> Channel<TData>() where TData : struct
         {
             EnsureUsable();
             return ChannelSlot<TData>.Get(_index) ?? CreateChannel<TData>();
         }
 
-        public void Publish<TData>(in TData data) where TData : struct
+        public virtual void Publish<TData>(in TData data) where TData : struct
         {
             // Before the slot read: a disposed bus's index may already belong to a live bus, whose channel sits there.
             EnsureUsable();
@@ -76,12 +81,12 @@ namespace Biome.EventBus
             Trace?.OnPublished(in data, 0);
         }
 
-        public IDisposable Subscribe<TData>(EventListener<TData> listener) where TData : struct
+        public virtual IDisposable Subscribe<TData>(EventListener<TData> listener) where TData : struct
         {
             return Channel<TData>().Subscribe(listener);
         }
 
-        public void Dispose()
+        public virtual void Dispose()
         {
             if (_disposed)
             {

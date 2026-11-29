@@ -1,3 +1,27 @@
+# CHANGELOG
+
+Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
+are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
+
+## [0.2.0] — 2026-11-29
+
+### Added
+- `Runtime/` (`Biome.EventBus`) moved in from the host: `EventBus` (the base bus), `EventBusFactory` (the default
+  creation point), `DebugLogEventErrorSink` (the default sink) and the internal channel machinery.
+- `Tests/Editor/Base` (`Biome.EventBus.Editor.Tests.Base`): `ProductionEventBusContractTests`, moved in from the host,
+  binds the contract suite to the base bus; a new case proves a derived bus (B10).
+- The registration manifest: the `biome` section of `package.json`.
+### Changed
+- `EventBus` is `public` and not `sealed`; `Publish` · `Subscribe` · `Channel` · `Dispose` are `virtual`. Behaviour
+  and the zero-allocation hot path are unchanged.
+- `README.md` and `CHANGELOG.md` live in `Documentation~/`; the README describes the base, derivation and the manifest.
+- `description` no longer says the implementation lives in the host.
+### Removed
+- `Templates~/` (the Runtime · Installers · InstallersMock · Tests/Host skeletons of the host layers).
+- The empty `CHANGELOG/` archive folder.
+
+---
+
 # CHANGELOG — Decision & Version Log
 
 > Append-only, via the `changelog` command (the sole writer). Active log = the last 5 entries; older

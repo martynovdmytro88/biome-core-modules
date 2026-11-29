@@ -130,7 +130,7 @@ namespace Biome.Utils.Commands.Tests
 
         private static readonly string[] s_packages =
         {
-            EventBusPackage, "com.biome.localstore", "com.biome.assets", "com.biome.configs", GameStatesPackage, "com.biome.playerdata",
+            "com.biome.localstore", "com.biome.assets", "com.biome.configs", GameStatesPackage, "com.biome.playerdata",
         };
 
         private static string ModulesAbs => BiomeUtilsPaths.Absolute(ModulesHome);
@@ -141,20 +141,35 @@ namespace Biome.Utils.Commands.Tests
         private static ModuleGenerationResult LayProbe(string package, params string[] optional) =>
             ModuleGenerator.CreateHostOnly("Probe", ModulesAbs, BiomeUtilsPaths.PackageTemplates(package), BiomeUtilsPaths.ProjectRoot, optional);
 
+        // The host-layer templates EventBus carried before its Runtime moved into the package (0.2.0), as a fixture.
+        private static readonly string[] s_fixtureTemplates =
+        {
+            "Runtime/Biome.EventBus.asmdef", "Runtime/EventBus.cs",
+            "Installers/Biome.EventBus.Installers.asmdef", "Installers/EventBusInstaller.cs",
+            "InstallersMock/Biome.EventBus.Installers.Mock.asmdef", "InstallersMock/RecordingEventBusInstaller.cs",
+            "Tests/Host/Biome.EventBus.Tests.Host.asmdef", "Tests/Host/ProductionEventBusContractTests.cs",
+        };
+
+        private static ModuleGenerationResult LayFixtureProbe()
+        {
+            var templates = BiomeUtilsPaths.Absolute(TempRoot + "/" + BiomeUtilsPaths.PackageTemplatesFolder);
+            foreach (var file in s_fixtureTemplates)
+            {
+                var path = Path.Combine(templates, file + ".txt");
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                if (!File.Exists(path)) File.WriteAllText(path, "// " + file);
+            }
+            return ModuleGenerator.CreateHostOnly("Probe", ModulesAbs, templates, BiomeUtilsPaths.ProjectRoot);
+        }
+
         [Test]
         public void Probe_LaysOnlyTheHostLayers_AndIsIdempotent()
         {
-            var first = LayProbe(EventBusPackage);
+            var first = LayFixtureProbe();
 
             var probe = Path.Combine(ModulesAbs, "Probe");
             Assert.That(Directory.GetDirectories(probe).Select(Path.GetFileName), Is.EquivalentTo(ModuleGenerator.HostLayers));
-            foreach (var file in new[]
-            {
-                "Runtime/Biome.EventBus.asmdef", "Runtime/EventBus.cs",
-                "Installers/Biome.EventBus.Installers.asmdef", "Installers/EventBusInstaller.cs",
-                "InstallersMock/Biome.EventBus.Installers.Mock.asmdef", "InstallersMock/RecordingEventBusInstaller.cs",
-                "Tests/Host/Biome.EventBus.Tests.Host.asmdef", "Tests/Host/ProductionEventBusContractTests.cs",
-            })
+            foreach (var file in s_fixtureTemplates)
             {
                 Assert.That(File.Exists(Path.Combine(probe, file)), file);
             }
@@ -162,7 +177,7 @@ namespace Biome.Utils.Commands.Tests
             Assert.That(first.skipped, Is.Empty);
             Assert.That(first.warnings, Is.Empty);
 
-            var second = LayProbe(EventBusPackage);
+            var second = LayFixtureProbe();
             Assert.That(second.created, Is.Empty);
             Assert.That(second.skipped, Is.EquivalentTo(first.created));
         }
@@ -174,7 +189,7 @@ namespace Biome.Utils.Commands.Tests
             Directory.CreateDirectory(Path.GetDirectoryName(service));
             File.WriteAllText(service, "// hand-written");
 
-            var result = LayProbe(EventBusPackage);
+            var result = LayFixtureProbe();
 
             Assert.That(File.ReadAllText(service), Is.EqualTo("// hand-written"));
             Assert.That(result.skipped.Single(), Does.EndWith("Runtime/EventBus.cs"));
@@ -207,12 +222,14 @@ namespace Biome.Utils.Commands.Tests
         }
 
         [Test]
-        public void Command_LaysIntoOutputRoot_NamedAfterThePackageModule()
+        public void Command_Refuses_APackageWhoseHostLayersMovedIn()
         {
+            // EventBus 0.2.0 carries its Runtime and has no Templates~ left: nothing to lay, nothing laid.
             var env = CreateModuleCommand.CreateModule(host_only: true, from_package: EventBusPackage, output_root: ModulesHome);
 
-            Assert.That(env.Code, Is.EqualTo(ResultCode.Ok), env.Message);
-            Assert.That(((ModuleGenerationResult)env.Payload).modulePath, Is.EqualTo(ModulesHome + "/EventBus"));
+            Assert.That(env.Code, Is.EqualTo(ResultCode.Fail));
+            Assert.That(env.Message, Does.Contain(BiomeUtilsPaths.PackageTemplatesFolder));
+            Assert.That(Directory.Exists(ModulesAbs), Is.False);
         }
 
         [Test]
@@ -220,7 +237,7 @@ namespace Biome.Utils.Commands.Tests
         {
             Assert.That(CreateModuleCommand.CreateModule(host_only: true, output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
             Assert.That(CreateModuleCommand.CreateModule("Probe", from_package: EventBusPackage, output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
-            Assert.That(CreateModuleCommand.CreateModule(host_only: true, from_package: EventBusPackage, with: "Nope", output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
+            Assert.That(CreateModuleCommand.CreateModule(host_only: true, from_package: GameStatesPackage, with: "Nope", output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
 
             var absent = CreateModuleCommand.CreateModule(host_only: true, from_package: "com.biome.absent", output_root: ModulesHome);
             Assert.That(absent.Code, Is.EqualTo(ResultCode.Fail));

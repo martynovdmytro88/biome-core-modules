@@ -1,9 +1,29 @@
 {
   "name": "com.biome.eventbus",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "displayName": "Biome EventBus",
-  "description": "The EventBus module contract: typed fact channels, publisher and subscriber interfaces, the delivery config and the recording fake. The implementation lives in the host.",
+  "description": "The EventBus module: typed fact channels, publisher and subscriber interfaces, the delivery config, the derivable base bus with its factory and default error sink, and the recording fake.",
   "unity": "6000.6",
   "unityRelease": "11f1",
-  "dependencies": {}
+  "dependencies": {},
+  "biome": {
+    "manifest-version": 1,
+    "register": [
+      {
+        "faces": ["IEventBus", "IEventPublisher", "IEventSubscriber"],
+        "factory": "EventBusFactory.Create",
+        "lifetime": "singleton",
+        "overridable": true
+      }
+    ],
+    "inputs": [
+      { "type": "EventBusConfig", "optional": true }
+    ],
+    "collects": [],
+    "contributes": [],
+    "needs": {
+      "services": [],
+      "capabilities": []
+    }
+  }
 }

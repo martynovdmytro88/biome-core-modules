@@ -9,12 +9,12 @@ using NUnit.Framework;
 using UnityEngine.TestTools.Constraints;
 using Is =UnityEngine.TestTools.Constraints.Is;
 
-namespace Biome.EventBus.Tests.Host
+namespace Biome.EventBus.Editor.Tests.Base
 {
     /// <summary>
-    /// Binds the package's contract suite to the production bus, and proves what only the production bus does: the
-    /// dispose guard (F1), the isolate policy and its sink (B2, B3), tracing (B7), the main-thread guard (B8), the
-    /// minimal factory call (B9) and zero allocation on publish.
+    /// Binds the package's contract suite to the base bus, and proves what only the base bus does: the dispose guard
+    /// (F1), the isolate policy and its sink (B2, B3), tracing (B7), the main-thread guard (B8), the minimal factory
+    /// call (B9), derivation (B10) and zero allocation on publish.
     /// </summary>
     [TestFixture]
     public sealed class ProductionEventBusContractTests : EventBusContractTests
@@ -190,6 +190,23 @@ namespace Biome.EventBus.Tests.Host
             Assert.Throws<ArgumentNullException>(() => EventBusFactory.Create(null));
         }
 
+        // ---- B10 derive ----------------------------------------------------------------------------------------
+
+        [Test]
+        public void B10_DerivedBus_OverridesPublish_AndTheBaseStillDelivers()
+        {
+            using (var bus = new CountingBus(new EventBusConfig()))
+            {
+                var received = 0;
+                bus.Subscribe((in TestDamageDealt e) => received += e.Amount);
+                bus.Publish(new TestDamageDealt(2));
+                bus.Publish(new TestUnitSpawned(1));
+
+                Assert.That(bus.Published, Is.EqualTo(2));
+                Assert.That(received, Is.EqualTo(2));
+            }
+        }
+
         // ---- Zero allocation (the no-boxing proof) -------------------------------------------------------------
 
         [Test]
@@ -218,6 +235,19 @@ namespace Biome.EventBus.Tests.Host
 
             // Unity's allocation constraint records GC.Alloc on the calling thread.
             Assert.That(PublishBatch, Is.Not.AllocatingGCMemory());
+        }
+
+        private sealed class CountingBus : EventBus
+        {
+            public int Published;
+
+            public CountingBus(EventBusConfig config) : base(config) { }
+
+            public override void Publish<TData>(in TData data)
+            {
+                Published++;
+                base.Publish(in data);
+            }
         }
 
         private sealed class RecordingErrorSink : IEventErrorSink
