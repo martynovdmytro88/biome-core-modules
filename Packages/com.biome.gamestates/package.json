@@ -1,12 +1,42 @@
 {
   "name": "com.biome.gamestates",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "displayName": "Biome GameStates",
-  "description": "The GameStates module contract: state, state machine, sub-state, transition and scenario interfaces with their fakes and the host skeleton templates. The implementation lives in the host.",
-  "unity": "6000.5",
+  "description": "The GameStates module: the state, machine, sub-state, transition and scenario contract, the GameStateBase lifecycle hooks, the derivable base machine over a scope seam with its notifications port, the flow config, the payloads, the state generator with its templates and the fakes.",
+  "unity": "6000.6",
+  "unityRelease": "11f1",
   "dependencies": {
-    "com.biome.eventbus": "0.1.3",
-    "com.biome.assets": "0.1.3",
+    "com.biome.assets": "0.2.0",
     "com.cysharp.unitask": "2.5.11"
+  },
+  "biome": {
+    "manifest-version": 1,
+    "register": [
+      {
+        "faces": ["IGameStateMachine"],
+        "factory": "GameStatesFactory.CreateMachine",
+        "lifetime": "singleton",
+        "overridable": true
+      },
+      {
+        "faces": ["IStateNotifications"],
+        "impl": "StateNotifications",
+        "lifetime": "singleton",
+        "overridable": true
+      }
+    ],
+    "inputs": [
+      { "type": "IBaseStateDescriptorProvider", "optional": false },
+      { "type": "IStateScopeFactory", "optional": false },
+      { "type": "IStateLogSink", "optional": true }
+    ],
+    "collects": ["IStateTransition"],
+    "contributes": [],
+    "needs": {
+      "services": [
+        { "face": "IAssetsService", "package": "com.biome.assets" }
+      ],
+      "capabilities": ["collection", "child-scope"]
+    }
   }
 }

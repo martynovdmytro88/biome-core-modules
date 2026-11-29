@@ -83,7 +83,7 @@ namespace Biome.GameStates.Editor.Tests
             Assert.That(Enum.GetNames(typeof(StateLevel)), Is.EqualTo(new[] { "Base", "Sub" }));
             Assert.That(
                 Enum.GetNames(typeof(StatePhase)),
-                Is.EqualTo(new[] { "Init", "Load", "Start", "Stop", "Unload", "Dispose", "Transition" }));
+                Is.EqualTo(new[] { "Init", "Load", "Start", "Stop", "Unload", "Dispose", "Transition", "Loaded" }));
         }
 
         [Test]

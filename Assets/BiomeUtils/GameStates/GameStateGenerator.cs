@@ -1,29 +1,28 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
-using System.Text.RegularExpressions;
 using Biome.Utils.Commands;
 using Unity.Pipeline.Commands;
 using UnityEditor;
-using UnityEngine;
+using Core = Biome.GameStates.Editor.GameStateGenerator;
 
 namespace Biome.Utils.GameStates
 {
-    /// <summary>The <c>create_game_state</c> callable: lays a state skeleton and its installer from the templates.</summary>
+    /// <summary>
+    /// The <c>create_game_state</c> callable: a thin wrapper that reads <c>biome-utils.json</c> and calls the generator
+    /// core of <c>com.biome.gamestates</c> (<c>Biome.GameStates.Editor.GameStateGenerator</c>, templates in the package's
+    /// <c>Templates~/States</c>). The menu window is the package's.
+    /// </summary>
     public static class GameStateGenerator
     {
         public const string Name = "create_game_state";
         public const string Description =
             "Generate a game state skeleton (<StateId>State + <StateId>StateInstaller) into <statesRoot>/<StateId>/ (biome-utils.json). Refuses an existing folder, never overwrites. Registering the state in a flow or a pack stays manual.";
         public const string PackageName = "com.biome.gamestates";
-        public const string TemplatesFolder = BiomeUtilsPaths.Root + "/GameStates/Templates";
-        public const string StateTemplate = "State.cs.txt";
-        public const string InstallerTemplate = "StateInstaller.cs.txt";
+        public const string StateTemplate = Core.StateTemplate;
+        public const string InstallerTemplate = Core.InstallerTemplate;
 
-        private const string IdRule = "^[A-Z][A-Za-z0-9]*$";
-
-        private static readonly Regex s_idRegex = new Regex(IdRule);
+        private const string IdRule = Core.IdRule;
 
         /// <summary>The namespace of a generated state: <c>appNamespace</c> of <c>biome-utils.json</c>.</summary>
         public static string DefaultNamespace => BiomeUtilsConfig.Current.AppNamespace;
@@ -82,24 +81,10 @@ namespace Biome.Utils.GameStates
         }
 
         /// <summary>True when <paramref name="stateId"/> is a PascalCase identifier segment.</summary>
-        public static bool IsValidStateId(string stateId)
-        {
-            return !string.IsNullOrEmpty(stateId) && s_idRegex.IsMatch(stateId);
-        }
+        public static bool IsValidStateId(string stateId) => Core.IsValidStateId(stateId);
 
         /// <summary>Replaces the <c>{{StateId}}</c> and <c>{{Namespace}}</c> tokens of a template.</summary>
-        public static string Render(string template, string stateId, string ns)
-        {
-            if (template == null)
-            {
-                throw new ArgumentNullException(nameof(template));
-            }
-
-            return template
-                .Replace("\r\n", "\n")
-                .Replace("{{StateId}}", stateId)
-                .Replace("{{Namespace}}", ns);
-        }
+        public static string Render(string template, string stateId, string ns) => Core.Render(template, stateId, ns);
 
         /// <summary>
         /// Writes the state and installer files into <paramref name="folder"/> (project-relative) and returns their paths.
@@ -107,30 +92,8 @@ namespace Biome.Utils.GameStates
         /// </summary>
         /// <exception cref="ArgumentException">The state id is not a valid PascalCase identifier.</exception>
         /// <exception cref="InvalidOperationException">The target folder already exists.</exception>
-        public static IReadOnlyList<string> Generate(string stateId, string ns, string folder, string templatesDirAbsolute)
-        {
-            if (!IsValidStateId(stateId))
-            {
-                throw new ArgumentException($"invalid state id '{stateId}'", nameof(stateId));
-            }
-
-            var target = Absolute(folder);
-            if (Directory.Exists(target))
-            {
-                throw new InvalidOperationException($"folder '{folder}' already exists");
-            }
-
-            var stateText = Render(File.ReadAllText(Path.Combine(templatesDirAbsolute, StateTemplate)), stateId, ns);
-            var installerText = Render(File.ReadAllText(Path.Combine(templatesDirAbsolute, InstallerTemplate)), stateId, ns);
-
-            Directory.CreateDirectory(target);
-            var utf8 = new UTF8Encoding(false);
-            var statePath = folder + "/" + stateId + "State.cs";
-            var installerPath = folder + "/" + stateId + "StateInstaller.cs";
-            File.WriteAllText(Absolute(statePath), stateText, utf8);
-            File.WriteAllText(Absolute(installerPath), installerText, utf8);
-            return new List<string> { statePath, installerPath };
-        }
+        public static IReadOnlyList<string> Generate(string stateId, string ns, string folder, string templatesDirAbsolute) =>
+            Core.Generate(stateId, ns, folder, templatesDirAbsolute);
 
         /// <summary>Why the generated code cannot compile without <paramref name="packageName"/>, or null when it is installed.</summary>
         public static string MissingPackageProblem(string packageName)
@@ -140,16 +103,13 @@ namespace Biome.Utils.GameStates
                 : $"package '{packageName}' is not installed — a generated state does not compile without it; add it to Packages/manifest.json";
         }
 
-        /// <summary>Absolute path of the templates folder.</summary>
+        /// <summary>Absolute path of the templates folder: the package's <c>Templates~/States</c>; null when the package is not found.</summary>
         public static string TemplatesAbsolute()
         {
-            return Absolute(TemplatesFolder);
+            return Core.TemplatesPath;
         }
 
         /// <summary>Project-relative path to absolute.</summary>
-        public static string Absolute(string projectRelative)
-        {
-            return Path.Combine(Directory.GetParent(Application.dataPath).FullName, projectRelative);
-        }
+        public static string Absolute(string projectRelative) => Core.Absolute(projectRelative);
     }
 }

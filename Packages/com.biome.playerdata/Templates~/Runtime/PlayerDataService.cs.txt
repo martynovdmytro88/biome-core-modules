@@ -1,8 +1,0 @@
-using Biome.PlayerData.Abstract;
-
-namespace Biome.PlayerData
-{
-    public sealed class PlayerDataService
-    {
-    }
-}

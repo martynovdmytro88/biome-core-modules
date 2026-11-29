@@ -5,6 +5,8 @@
         "Biome.GameStates",
         "Biome.GameStates.Abstract",
         "Biome.GameStates.Config",
+        "Biome.GameStates.Data",
+        "Biome.GameStates.Events",
         "Biome.Assets.Abstract",
         "Biome.EventBus.Abstract",
         "UniTask",

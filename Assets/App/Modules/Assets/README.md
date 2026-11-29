@@ -9,50 +9,20 @@ other module. Main thread only.
 
 ## Package and host
 
-The contract and the engine-free layers come from the package `com.biome.assets` 0.1.3; its README describes them. This
-folder holds the host layers. Every namespace equals its asmdef `name` (`rootNamespace` equals `name` too).
+The contract, the base implementation and their tests come from the package `com.biome.assets` 0.2.0; its
+`Documentation~/README.md` describes them: Abstract · Data · Config · `Runtime/` (`Biome.Assets`: `AssetsService` and
+`AssetsContext`, the public derivable base · `RefStore` · `AddressablesBackend` · `AssetsFactory` with
+`CreateAddressables` and `Create(IAssetBackend)`) · Fakes · the tests (the contract suites, `Tests/Editor/Base` on the
+fake backend, `Tests/Runtime/Base` on Addressables with its prebuild and smoke content).
 
-From the package:
+Here (session 08 retires these):
 
-- `Biome.Assets.Abstract` (`Abstract/`, refs UniTask only, engine-free) — the contract: `IAssetsService`
-  (`GlobalContext` · `CreateContext`) · `IAssetsContext` (`CreateChild` · `LoadAsync` by key and by key list ·
-  `PreloadByLabelAsync` · `LoadSceneAsync` · `UnloadSceneAsync` · `Release` · `Unload`) · the value types `AssetKey` and
-  `AssetLabel` (plain strings, ordinal) and `SceneHandle` (key plus instance id, opaque, no engine type) · the seam
-  `IAssetBackend` (load-by-key · resolve-label · load-scene, no ref counting).
-- `Biome.Assets.Data` (`Data/`, engine-free) — reserved: the asmdef exists with no types.
-- `Biome.Assets.Fakes` (`Fakes/`, Editor-only, not auto-referenced) — `FakeAssetBackend`, the fake of the seam.
-- `Biome.Assets.Editor.Tests` (`Tests/Editor/`) — the value-type tests and the seam suite on the fake;
-  `Biome.Assets.Tests` (`Tests/Runtime/`) — the contract suites of the service (`AssetsContractTests`) and of the seam
-  (`AssetBackendContractTests`), written once.
-
-Here:
-
-- `Biome.Assets.Config` (`Config/`, refs Data) — reserved: the asmdef exists with no types.
-- `Biome.Assets` (`Runtime/`) — `AssetsFactory.CreateAddressables()` (the public entry) · `Contexts/` (`AssetsService`,
-  `AssetsContext`, internal) · `RefStore/` (one entry per key with its holding contexts and one shared in-flight load) ·
-  `Backends/` (`AddressablesBackend`, internal, the only Addressables code).
 - `Biome.Assets.Installers` (`Installers/`, not auto-referenced) — `AssetsInstaller` (VContainer `IInstaller`): one
-  `IAssetsService` per scope, disposed with it. The module's only VContainer reference in shipping code.
-- `Biome.Assets.Installers.Mock` (`InstallersMock/`, Editor-only, not auto-referenced) — `FakeAssets.CreateService(backend)`:
-  the real store and contexts over a `FakeAssetBackend`, a behavioural stand-in; `MockAssetsInstaller`: the same
-  contract over a caller-kept `FakeAssetBackend` (seed assets and scenes, read counters).
-- Tests:
-  - `Biome.Assets.Tests.Host` (`Tests/Host/`, EditMode) — `FakeBackendAssetsContractTests`: the service suite on the
-    production store and contexts over the fake backend; `FakeBackendBehaviorTests`: what only the fake's counters show
-    (reference counting across contexts, the shared in-flight load and its cancellation); `CanonicalEntryTypeTests`: a
-    key loads once by the asset's own type and each caller's type is a view of it.
-  - `Biome.Assets.Tests.Shared` (`Tests/Shared/`, not Editor-only) — `CanonicalProbe` and `ICanonicalProbe`, the
-    component and interface the canonical-type tests put on their prefab; Unity adds no component from an Editor-only
-    assembly.
-  - `Biome.Assets.Tests.PlayMode` (`Tests/PlayMode/`) — both suites on Addressables, in Use Asset Database mode:
-    `AddressablesAssetsContractTests` (the service from `AssetsFactory`) and `AddressablesBackendContractTests` (the
-    backend alone).
-  - `Biome.Assets.Tests.Editor` (`Tests/Editor/`, Editor-only) — `AddressablesTestContent`, the PlayMode prebuild and
-    cleanup: it puts the smoke content of `Tests/Content/` in a temporary Addressables group (`assets-tests/a|b` under
-    the label `assets-tests`, `assets-tests/scene`), selects Use Asset Database, and removes all of it after the run.
-    It finds the content by GUID and creates the Addressables settings when the project has none, deleting them again
-    afterwards.
-  - `Tests/Content/` — `smoke-a.txt`, `smoke-b.txt`, `smoke-scene.unity` (empty).
+  `IAssetsService` per scope through `AssetsFactory.CreateAddressables`, disposed with it. The module's only VContainer
+  reference in shipping code.
+- `Biome.Assets.Installers.Mock` (`InstallersMock/`, Editor-only, not auto-referenced) — `FakeAssets.CreateService(backend)`
+  (the package base over a `FakeAssetBackend`, through `AssetsFactory.Create`); `MockAssetsInstaller`: the same contract
+  over a caller-kept `FakeAssetBackend` (seed assets and scenes, read counters).
 
 ## Decisions kept in code
 
@@ -69,8 +39,8 @@ Here:
   context does not own is a no-op. `Unload` / `Dispose` unload every scene the context and its children loaded, not
   awaited. A context closed while a scene is loading unloads that scene again and the load throws
   `OperationCanceledException`. Scenes are not in the `RefStore`.
-- **Creation through a factory.** `AssetsService` is `internal`; `AssetsFactory` (production) and `FakeAssets` (the
-  fake) are the only creation points, and the installers own the registration and the lifetime.
+- **Creation through the factory.** The installers register `IAssetsService` through `AssetsFactory` (the default
+  creation point of the package) and own the lifetime; the base service is public and derivable (package 0.2.0).
 
 ## Not in this slice
 

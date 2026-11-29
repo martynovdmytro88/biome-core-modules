@@ -1,0 +1,34 @@
+{
+    "name": "Biome.GameStates.Editor.Tests.Base",
+    "rootNamespace": "Biome.GameStates.Editor.Tests.Base",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Biome.GameStates.Editor.Tests",
+        "Biome.GameStates",
+        "Biome.GameStates.Abstract",
+        "Biome.GameStates.Data",
+        "Biome.GameStates.Config",
+        "Biome.GameStates.Events",
+        "Biome.GameStates.Fakes",
+        "Biome.Assets",
+        "Biome.Assets.Abstract",
+        "Biome.Assets.Fakes",
+        "UniTask"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

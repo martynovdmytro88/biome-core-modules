@@ -6,33 +6,23 @@ the backend exists). v0 carries a single fact — whether the player has opened 
 
 ## Package and host
 
-The contract and the engine-free layers come from the package `com.biome.playerdata` 0.1.3; its README describes them.
-This folder holds the host layers.
+The contract, the base implementation and their tests come from the package `com.biome.playerdata` 0.2.0; its
+`Documentation~/README.md` describes them: Abstract (`IPlayerDataService`, the notifications port
+`IPlayerDataNotifications`) · Data (`PlayerDataRecord`) · Events (`PlayerDataChangedEvent`) · `Runtime/`
+(`Biome.PlayerData`: `PlayerDataService`, the public derivable base over `ILocalStoreService` that reports through the
+port · `PlayerDataNotifications`, the default port (a C# event) · `PlayerDataStoreEntry`) · Editor
+(`PlayerDataEditorMenu`: `Biome/PlayerData/ResetToDefaults`) · Fakes · `Tests/Editor` (the contract suite and, in
+`Tests/Editor/Base`, its binding to the base with the store-backed and port cases).
 
-From the package:
+Here (session 08 retires these):
 
-- `Biome.PlayerData.Abstract` (`Abstract/`, engine-free) — `IPlayerDataService`: `IsFirstLaunch { get; }` ·
-  `MarkLaunched()`. `IsFirstLaunch` is a session snapshot: read once at startup, unchanged for the whole session.
-- `Biome.PlayerData.Data` (`Data/`, engine-free) — `PlayerDataRecord`, the one growing record (v0 field: has-launched
-  flag).
-- `Biome.PlayerData.Fakes` (`Fakes/`, Editor-only) — `InMemoryPlayerDataService`, the store-free fake.
-- `Biome.PlayerData.Editor.Tests` (`Tests/Editor/`) — the store-free contract suite with its fixture on the fake, and the
-  record tests; `Biome.PlayerData.Editor.Tests.Consumer` (`Tests/Editor/Consumer/`) — the consumer fixture.
-
-Here:
-
-- `Biome.PlayerData.Events` (`Events/`) — `PlayerDataChangedEvent`.
-- `Biome.PlayerData` (`Runtime/`) — `PlayerDataService` (over `ILocalStoreService`, publishes the change) and
-  `PlayerDataStoreEntry` (the record's LocalStore key and version).
 - `Biome.PlayerData.Installers` (`Installers/`, not auto-referenced) — `PlayerDataInstaller`: one service per scope over
-  the scope's `ILocalStoreService`.
+  the scope's `ILocalStoreService`, with `EventBusPlayerDataNotifications` registered as the port — the host bridge
+  that publishes `PlayerDataChangedEvent` through the scope's `IEventPublisher`, so the app behaves as before.
 - `Biome.PlayerData.Installers.Mock` (`InstallersMock/`, Editor-only, not auto-referenced) — `PlayerDataMockInstaller`:
   the fake, optionally already launched.
-- `Biome.PlayerData.Editor` (`Editor/`, Editor-only) — `PlayerDataEditorMenu`: `Biome/PlayerData/ResetToDefaults`.
-- `Biome.PlayerData.Tests.Host` (`Tests/Host/`, EditMode) — `ProductionPlayerDataContractTests`: the package's suite on the
-  production service over LocalStore, plus the store-backed cases (the snapshot read on start, the one-shot write, the
-  failed-read policy through a test-local store double); `PlayerDataInstallerTests`: both installers resolved in a
-  container.
+- `Biome.PlayerData.Tests.Host` (`Tests/Host/`, EditMode) — `PlayerDataInstallerTests`: both installers resolved in a
+  container, and the bridge publishing the change on the bus once.
 
 ## Initialization
 

@@ -9,7 +9,10 @@ using UnityEngine.TestTools;
 
 namespace Biome.Utils.GameStates.Tests
 {
-    /// <summary>Tests of the <c>create_game_state</c> generator: the rendered text, the refusals, and a real compile of the output.</summary>
+    /// <summary>
+    /// Tests of the <c>create_game_state</c> callable: its config, its refusals, and a real compile of the output. The
+    /// core (rendering, the id rule, the writes) is tested in the package (<c>Biome.GameStates.Editor.Tests.Generator</c>).
+    /// </summary>
     [TestFixture]
     public sealed class GameStateGeneratorTests
     {
@@ -24,20 +27,6 @@ namespace Biome.Utils.GameStates.Tests
             {
                 Directory.Delete(absolute, true);
             }
-        }
-
-        [Test]
-        public void Render_Template_ReplacesEveryToken()
-        {
-            var state = Render(GameStateGenerator.StateTemplate);
-            var installer = Render(GameStateGenerator.InstallerTemplate);
-
-            StringAssert.DoesNotContain("{{", state);
-            StringAssert.DoesNotContain("{{", installer);
-            StringAssert.Contains("namespace " + BiomeUtilsConfig.Current.AppNamespace, state);
-            StringAssert.Contains("public sealed class DemoState : IGameState", state);
-            StringAssert.Contains("public sealed class DemoStateInstaller : StateInstallerBase", installer);
-            StringAssert.Contains("<see cref=\"DemoState\"/>", installer);
         }
 
         [Test]
@@ -56,19 +45,6 @@ namespace Biome.Utils.GameStates.Tests
         {
             Assert.IsNull(GameStateGenerator.MissingPackageProblem(GameStateGenerator.PackageName));
             StringAssert.Contains("com.biome.absent", GameStateGenerator.MissingPackageProblem("com.biome.absent"));
-        }
-
-        [Test]
-        public void IsValidStateId_BadIds_AreRejected()
-        {
-            Assert.IsTrue(GameStateGenerator.IsValidStateId("Menu"));
-            Assert.IsTrue(GameStateGenerator.IsValidStateId("Level2"));
-            Assert.IsFalse(GameStateGenerator.IsValidStateId(null));
-            Assert.IsFalse(GameStateGenerator.IsValidStateId(string.Empty));
-            Assert.IsFalse(GameStateGenerator.IsValidStateId("menu"));
-            Assert.IsFalse(GameStateGenerator.IsValidStateId("2Menu"));
-            Assert.IsFalse(GameStateGenerator.IsValidStateId("Main Menu"));
-            Assert.IsFalse(GameStateGenerator.IsValidStateId("Main.Menu"));
         }
 
         [Test]
@@ -135,15 +111,10 @@ namespace Biome.Utils.GameStates.Tests
             Assert.IsNotNull(stateType);
             Assert.IsNotNull(installerType);
             Assert.IsTrue(stateType.GetInterfaces().Any(type => type.FullName == "Biome.GameStates.Abstract.IGameState"));
+            Assert.AreEqual("Biome.GameStates.Abstract.GameStateBase", stateType.BaseType?.FullName);
             Assert.AreEqual("Biome.GameStates.Installers.StateInstallerBase", installerType.BaseType?.FullName);
             Assert.IsTrue(stateType.IsSealed && installerType.IsSealed);
             Assert.IsNotNull(installerType.GetConstructor(BindingFlags.Public | BindingFlags.Instance, null, System.Type.EmptyTypes, null));
-        }
-
-        private static string Render(string templateName)
-        {
-            var path = Path.Combine(GameStateGenerator.TemplatesAbsolute(), templateName);
-            return GameStateGenerator.Render(File.ReadAllText(path), "Demo", GameStateGenerator.DefaultNamespace);
         }
     }
 }

@@ -23,5 +23,8 @@ namespace Biome.GameStates.Data
 
         /// <summary>A transition step between two states is running.</summary>
         Transition,
+
+        /// <summary>The state has started and every preparation is done (<c>GameStateBase.OnStateLoaded</c>).</summary>
+        Loaded,
     }
 }

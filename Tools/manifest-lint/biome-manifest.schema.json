@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "biome-manifest.schema.json",
+  "title": "The registration manifest of a Biome module: the `biome` section of its package.json",
+  "description": "What the module registers and what it needs from its host, for the `di` variant's generator. Type names are simple C# names as declared in the package (`IConfig<>` for an open generic). The host obligations come from a closed vocabulary; a new one is added only as a decision.",
+  "type": "object",
+  "required": ["manifest-version", "register", "inputs", "collects", "contributes", "needs"],
+  "additionalProperties": false,
+  "properties": {
+    "manifest-version": { "type": "integer", "enum": [1] },
+    "register": {
+      "description": "The services the module registers. A service entry names its faces (the interfaces the one instance is exposed as) and either an `impl` the container constructs or a `factory` the generator calls; an `open-generic` entry maps a generic face to a generic implementation.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "faces": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "impl": { "type": "string" },
+          "factory": { "type": "string", "description": "`Class.Method`: a static method of the package with no DI types (values in, an instance out)." },
+          "lifetime": { "type": "string", "enum": ["singleton", "scoped", "transient"] },
+          "overridable": { "type": "boolean", "description": "The host may register its own implementation of the faces in place of this default (a derived class, an adapter, a bridge)." },
+          "open-generic": {
+            "type": "object",
+            "required": ["face", "impl"],
+            "additionalProperties": false,
+            "properties": {
+              "face": { "type": "string" },
+              "impl": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "inputs": {
+      "description": "Host obligation `host-input`: values the host gives (an environment, descriptors, a registry, limits, a config).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "type": "string" },
+          "optional": { "type": "boolean" }
+        }
+      }
+    },
+    "collects": {
+      "description": "Host obligation `collection`: interfaces whose every registration the module receives as a collection.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "contributes": {
+      "description": "Host obligation `registry-entry`: an entry this module puts into another module's registry or collection.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["package", "into", "entry"],
+        "additionalProperties": false,
+        "properties": {
+          "package": { "type": "string" },
+          "into": { "type": "string", "description": "A type the other module lists in its `collects` or `inputs`." },
+          "entry": { "type": "string", "description": "A type of this package." }
+        }
+      }
+    },
+    "needs": {
+      "type": "object",
+      "required": ["services", "capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "services": {
+          "description": "Host obligation `service-from`: services of other modules, in the order of the dependency.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["face", "package"],
+            "additionalProperties": false,
+            "properties": {
+              "face": { "type": "string" },
+              "package": { "type": "string" }
+            }
+          }
+        },
+        "capabilities": {
+          "description": "The container capabilities the module needs beyond a singleton and a factory; a host without one sees it at once.",
+          "type": "array",
+          "items": { "type": "string", "enum": ["collection", "open-generic", "child-scope", "scoped-disposal"] }
+        }
+      }
+    }
+  }
+}

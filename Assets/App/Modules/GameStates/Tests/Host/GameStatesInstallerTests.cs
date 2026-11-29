@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Threading;
 using Biome.Assets.Abstract;
 using Biome.Assets.Fakes;
 using Biome.EventBus.Abstract;
 using Biome.EventBus.Fakes;
 using Biome.GameStates.Abstract;
+using Biome.GameStates.Data;
+using Biome.GameStates.Events;
 using Biome.GameStates.Installers;
 using Biome.GameStates.Installers.Mock;
 using Cysharp.Threading.Tasks;
@@ -115,7 +118,29 @@ namespace Biome.GameStates.Tests.Host
             }
         });
 
-        private static IObjectResolver Build(Probe probe)
+        [UnityTest]
+        public IEnumerator Bridge_SwitchAndFailure_ArePublishedOnTheBus() => UniTask.ToCoroutine(async () =>
+        {
+            var probe = new Probe();
+            var bus = new RecordingEventBus();
+            using (IObjectResolver container = Build(probe, bus))
+            {
+                IGameStateMachine machine = container.Resolve<IGameStateMachine>();
+                Assert.That(container.Resolve<IStateNotifications>(), Is.InstanceOf<EventBusStateNotifications>());
+
+                await machine.SwitchAsync<InitState>(default);
+                await machine.SwitchAsync<UnknownState>(default);
+
+                StateSwitchedEvent switched = bus.Published<StateSwitchedEvent>().Single();
+                Assert.That(switched.To, Is.EqualTo(typeof(InitState)));
+                Assert.That(switched.Level, Is.EqualTo(StateLevel.Base));
+                StateErrorEvent error = bus.Published<StateErrorEvent>().Single();
+                Assert.That(error.State, Is.EqualTo(typeof(UnknownState)));
+                Assert.That(error.Phase, Is.EqualTo(StatePhase.Init));
+            }
+        });
+
+        private static IObjectResolver Build(Probe probe, RecordingEventBus bus = null)
         {
             var builder = new ContainerBuilder();
             var backend = new FakeAssetBackend()
@@ -123,7 +148,7 @@ namespace Biome.GameStates.Tests.Host
                 .AddScene(SceneOf(typeof(OtherState)))
                 .AddScene(SceneOf(typeof(UnknownState)));
             builder.Register<IAssetsService>(_ => FakeAssets.CreateService(backend), Lifetime.Singleton);
-            builder.RegisterInstance<IEventPublisher>(new RecordingEventBus());
+            builder.RegisterInstance<IEventPublisher>(bus ?? new RecordingEventBus());
             builder.RegisterInstance(probe);
             new GameStatesInstaller(new Descriptors(), new SilentSink())
                 .AddState<InitState>(b => b.Register<InitService>(Lifetime.Singleton))
