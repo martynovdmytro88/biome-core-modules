@@ -50,7 +50,7 @@ namespace Biome.App.Tests
         [Test]
         public void Bootstrap_RootIsUp_InDontDestroyOnLoad()
         {
-            var root = AppCompositionRoot.Active;
+            var root = TestRoot.Active;
 
             Assert.That(root != null, "the BeforeSceneLoad bootstrap raised a root");
             Assert.That(root.IsRoot, Is.True);
@@ -62,7 +62,7 @@ namespace Biome.App.Tests
         [Test]
         public void Prod_EventBusAndLocalStore_Resolve()
         {
-            var container = AppCompositionRoot.Active.Container;
+            var container = TestRoot.Active.Container;
 
             var bus = container.Resolve<IEventBus>();
             Assert.That(bus, Is.Not.Null.And.Not.InstanceOf<RecordingEventBus>(), "the production bus");
@@ -79,28 +79,28 @@ namespace Biome.App.Tests
             _created.Add(go);
             var scope = go.AddComponent<LifetimeScope>(); // Awake builds it: no parent reference, no settings asset
 
-            Assert.That(scope.Parent, Is.SameAs(AppCompositionRoot.Active));
-            Assert.That(scope.Container.Resolve<IEventBus>(), Is.SameAs(AppCompositionRoot.Active.Container.Resolve<IEventBus>()));
+            Assert.That(scope.Parent, Is.SameAs(TestRoot.Active));
+            Assert.That(scope.Container.Resolve<IEventBus>(), Is.SameAs(TestRoot.Active.Container.Resolve<IEventBus>()));
         }
 
         [Test]
         public void Prod_Raised_RegistersTheProfilesEnvironmentInstance()
         {
-            var container = AppCompositionRoot.Active.Container;
+            var container = TestRoot.Active.Container;
 
-            Assert.That(container.Resolve<IConfigsEnvironment>(), Is.SameAs(Asset().SelectProfile().Scope.Environment));
+            Assert.That(container.Resolve<IConfigsEnvironment>(), Is.SameAs(((AppProfileScope)Asset().SelectProfile().Scope).Environment));
         }
 
         [Test]
         public void Prod_Raised_RegistersTheFlowStarter()
         {
-            Assert.That(AppCompositionRoot.Active.Container.Resolve<StateFlowStarter>(), Is.Not.Null);
+            Assert.That(TestRoot.Active.Container.Resolve<StateFlowStarter>(), Is.Not.Null);
         }
 
         [Test]
         public void Prod_InstallerOrder_EventBusIsTheOneConfigsAndStatesConsumersUse()
         {
-            var container = AppCompositionRoot.Active.Container;
+            var container = TestRoot.Active.Container;
             var bus = container.Resolve<IEventBus>();
 
             Assert.That(container.Resolve<IGameStateMachine>(), Is.Not.Null, "GameStates built over the bus");
@@ -113,16 +113,16 @@ namespace Biome.App.Tests
         {
             yield return Reraise(Asset().SelectProfile());
 
-            Assert.That(AppCompositionRoot.Active.IsRoot, Is.True);
-            Assert.That(AppCompositionRoot.Active, Is.InstanceOf<GameScope>());
-            Assert.That(AppCompositionRoot.Active.Container.Resolve<IEventBus>(), Is.Not.InstanceOf<RecordingEventBus>());
-            Assert.That(AppCompositionRoot.Active.Container.Resolve<ILocalStoreService>(), Is.Not.Null);
+            Assert.That(TestRoot.Active.IsRoot, Is.True);
+            Assert.That(TestRoot.Active, Is.InstanceOf<GameScope>());
+            Assert.That(TestRoot.Active.Container.Resolve<IEventBus>(), Is.Not.InstanceOf<RecordingEventBus>());
+            Assert.That(TestRoot.Active.Container.Resolve<ILocalStoreService>(), Is.Not.Null);
         }
 
         [UnityTest]
         public IEnumerator Shutdown_DisposesSingletonsAndChildScopes_AndTickingStops()
         {
-            var root = AppCompositionRoot.Active;
+            var root = TestRoot.Active;
             var bus = root.Container.Resolve<IEventBus>();
             var child = root.CreateChild<LifetimeScope>(TestInstallers.SpyAndTicker(), "Child scope");
             var spy = child.Container.Resolve<SpyDisposable>();
@@ -138,7 +138,7 @@ namespace Biome.App.Tests
             yield return null;
             yield return null;
 
-            Assert.That(AppCompositionRoot.Active == null, Is.True);
+            Assert.That(TestRoot.Active == null, Is.True);
             Assert.Throws<System.ObjectDisposedException>(() => bus.Publish(0), "the root's singleton bus is disposed");
             Assert.That(spy.DisposeCount, Is.EqualTo(1), "the child scope under the root's GameObject is disposed");
             Assert.That(child == null, Is.True, "the child's GameObject went with the root's");
@@ -148,7 +148,7 @@ namespace Biome.App.Tests
         [UnityTest]
         public IEnumerator ChildScopeDispose_StopsItsTickable_RootLives()
         {
-            var child = AppCompositionRoot.Active.CreateChild<LifetimeScope>(TestInstallers.SpyAndTicker(), "Child scope");
+            var child = TestRoot.Active.CreateChild<LifetimeScope>(TestInstallers.SpyAndTicker(), "Child scope");
             var ticker = child.Container.Resolve<TickCounter>();
             yield return null;
 
@@ -158,7 +158,7 @@ namespace Biome.App.Tests
             yield return null;
 
             Assert.That(ticker.Ticks, Is.EqualTo(ticksAtDispose), "no tick after the scope is disposed");
-            Assert.That(AppCompositionRoot.Active.Container, Is.Not.Null, "the root outlives its child");
+            Assert.That(TestRoot.Active.Container, Is.Not.Null, "the root outlives its child");
         }
 
         [UnityTest]
@@ -173,7 +173,7 @@ namespace Biome.App.Tests
             Assert.That(VContainerSettings.Instance, Is.SameAs(settings));
             var go = new GameObject("Scene scope after unload");
             _created.Add(go);
-            Assert.That(go.AddComponent<LifetimeScope>().Parent, Is.SameAs(AppCompositionRoot.Active), "a later scene scope still finds the root");
+            Assert.That(go.AddComponent<LifetimeScope>().Parent, Is.SameAs(TestRoot.Active), "a later scene scope still finds the root");
         }
 
         [Test]
@@ -192,12 +192,12 @@ namespace Biome.App.Tests
             typeof(AppCompositionRoot)
                 .GetField("_profileId", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(root, id);
-            var active = AppCompositionRoot.Active;
+            var active = TestRoot.Active;
 
             var ex = Assert.Throws<System.InvalidOperationException>(() => root.SelectProfile());
 
             Assert.That(ex.Message, Does.Contain($"'{id}'"));
-            Assert.That(AppCompositionRoot.Active, Is.SameAs(active), "no scope was raised or shut down");
+            Assert.That(TestRoot.Active, Is.SameAs(active), "no scope was raised or shut down");
         }
 
 #if UNITY_EDITOR

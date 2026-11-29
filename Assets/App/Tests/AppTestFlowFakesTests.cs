@@ -18,6 +18,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using VContainer;
+using VContainer.Unity;
 
 namespace Biome.App.Tests
 {
@@ -75,7 +76,7 @@ namespace Biome.App.Tests
             Assert.That(profile, Is.Not.Null);
             AppCompositionRoot.Shutdown();
             await UniTask.NextFrame();
-            var container = AppCompositionRoot.Raise(profile).Container;
+            var container = ((LifetimeScope)AppCompositionRoot.Raise(profile)).Container;
             await container.Resolve<StateFlowStarter>().RunAsync(default);
             await UniTask.NextFrame();
             return container;

@@ -2,14 +2,13 @@ using System;
 using System.Collections.Generic;
 using Biome.Configs.Abstract;
 using Biome.Configs.Fakes;
+using Biome.GameStates;
 using Biome.GameStates.Abstract;
-using Biome.GameStates.Installers;
 using Biome.LocalStore;
 using Biome.LocalStore.Abstract;
 using Biome.LocalStore.Fakes;
 using Biome.PlayerData.Abstract;
 using Biome.PlayerData.Fakes;
-using VContainer;
 
 namespace Biome.App.Tests
 {
@@ -19,22 +18,15 @@ namespace Biome.App.Tests
         /// <inheritdoc />
         protected override IReadOnlyList<IStateInstaller> Dependents => Array.Empty<IStateInstaller>();
 
-        /// <summary>
-        /// Registers the fakes of the persistence and configs services in the scope of <see cref="TestInitState"/>,
-        /// so the test flow never creates the real ones and writes no PlayerPrefs. Only this scope sees them.
-        /// </summary>
-        public static void RegisterFakes(IContainerBuilder scope)
+        /// <summary>The fakes of the Init state scope: an in-memory store, player data and configs, one per scope.</summary>
+        public static IReadOnlyList<StateService> Fakes()
         {
-            if (scope == null)
+            return new[]
             {
-                throw new ArgumentNullException(nameof(scope));
-            }
-
-            scope.Register<ILocalStoreService>(_ => InMemoryLocalStore.Create(new DictionaryLocalStoreRegistry()), Lifetime.Scoped);
-            scope.Register<IPlayerDataService>(_ => new InMemoryPlayerDataService(), Lifetime.Scoped);
-            scope.Register<IConfigsService>(
-                _ => new FakeConfigsService(Array.Empty<IConfigLoader>(), Array.Empty<object>()),
-                Lifetime.Scoped);
+                StateService.Factory<ILocalStoreService>(() => InMemoryLocalStore.Create(new DictionaryLocalStoreRegistry())),
+                StateService.Factory<IPlayerDataService>(() => new InMemoryPlayerDataService()),
+                StateService.Factory<IConfigsService>(() => new FakeConfigsService(Array.Empty<IConfigLoader>(), Array.Empty<object>())),
+            };
         }
     }
 }

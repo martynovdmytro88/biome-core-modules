@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Biome.GameStates;
 using Biome.GameStates.Abstract;
-using Biome.GameStates.Installers;
 
 namespace Biome.App
 {

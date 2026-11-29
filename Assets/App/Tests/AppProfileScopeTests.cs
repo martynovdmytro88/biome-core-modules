@@ -12,6 +12,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using VContainer;
+using VContainer.Unity;
 using Object = UnityEngine.Object;
 
 namespace Biome.App.Tests
@@ -149,7 +150,7 @@ namespace Biome.App.Tests
             var flow = Load<GameStatesFlowConfigSO>(TestFlowPath).ToConfig();
 
             // The app catalogue does not know the test state; only the test scope adds it.
-            var ex = Assert.Throws<InvalidOperationException>(() => new AppStatesInstaller(flow).Install(new ContainerBuilder()));
+            var ex = Assert.Throws<InvalidOperationException>(() => AppStateCatalog.Declare(flow));
 
             Assert.That(ex.Message, Does.Contain("TestFlow").And.Contain("TestInitState"));
         }
@@ -161,13 +162,9 @@ namespace Biome.App.Tests
             var flow = Load<GameStatesFlowConfigSO>(flowPath).ToConfig();
             var go = NewInactive("scope (template)");
             var scope = (AppProfileScope)go.AddComponent(scopeType);
-            var states = new AppStatesInstaller(flow);
-            typeof(AppProfileScope).GetMethod("DeclareStates", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(scope, new object[] { states });
-            var variants = (List<AppStateCatalog.Entry>)typeof(AppStatesInstaller)
-                .GetField("_variantEntries", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(states);
-            var installer = NewMachineInstaller(flow);
-
-            AppStateCatalog.Declare(flow, installer, variants);
+            var variants = new List<AppStateCatalog.Entry>();
+            typeof(AppProfileScope).GetMethod("DeclareStates", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(scope, new object[] { variants });
+            var installer = new AppStatesInstaller(flow, new ConfigFlowDescriptorProvider(flow), AppStateCatalog.Declare(flow, variants));
 
             var listed = new List<Type>();
             foreach (var entry in flow.States)
@@ -175,7 +172,7 @@ namespace Biome.App.Tests
                 listed.Add(GameStatesFlowConfig.ResolveState(entry.StateType));
             }
 
-            Assert.That(Registered(installer), Is.EqualTo(listed));
+            Assert.That(installer.Scopes().States, Is.EqualTo(listed));
         }
 
         [UnityTest, Timeout(60000)]
@@ -213,26 +210,7 @@ namespace Biome.App.Tests
             await UniTask.NextFrame();
             var scope = AppCompositionRoot.Raise(profile);
             Assert.That(scope, Is.InstanceOf(scopeType));
-            return scope.Container;
-        }
-
-        // Built by reflection: this assembly does not reference Biome.GameStates, where the descriptor interface lives.
-        private static GameStatesInstaller NewMachineInstaller(GameStatesFlowConfig flow)
-        {
-            var descriptors = Activator.CreateInstance(typeof(ConfigFlowDescriptorProvider), flow);
-            return (GameStatesInstaller)Activator.CreateInstance(typeof(GameStatesInstaller), descriptors, null);
-        }
-
-        private static List<Type> Registered(GameStatesInstaller installer)
-        {
-            var registrations = (IEnumerable)typeof(GameStatesInstaller).GetField("_states", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(installer);
-            var result = new List<Type>();
-            foreach (var registration in registrations)
-            {
-                result.Add((Type)registration.GetType().GetProperty("State").GetValue(registration));
-            }
-
-            return result;
+            return ((LifetimeScope)scope).Container;
         }
 
         private GameObject NewInactive(string name)

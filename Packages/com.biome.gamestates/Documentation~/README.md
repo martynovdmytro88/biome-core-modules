@@ -139,7 +139,7 @@ project (deliberately not a package dependency). A package outside `Packages/` a
 ## Component templates
 
 `Templates~/States/` holds the text templates of a state (`State.cs.txt`: a `GameStateBase` with `OnEnter` and
-`OnStateLoaded`) and of its installer (`StateInstaller.cs.txt`: a host `StateInstallerBase` with no dependents), tokens
+`OnStateLoaded`) and of its installer (`StateInstaller.cs.txt`: a `StateInstallerBase` (`Runtime`) with no dependents), tokens
 `{{StateId}}` and `{{Namespace}}`. `Biome.GameStates.Editor.GameStateGenerator` lays them as
 `<folder>/<StateId>State.cs` and `<StateId>StateInstaller.cs` and refuses an existing folder; the window
 `Biome/GameStates/Create State…` asks for the id, the namespace and the parent folder. A host's own tooling may wrap the

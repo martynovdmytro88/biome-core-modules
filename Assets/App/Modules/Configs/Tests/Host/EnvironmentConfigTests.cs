@@ -2,6 +2,7 @@ using System;
 using Biome.Configs.Config;
 using Biome.Configs.Editor.Tests;
 using Biome.Configs.Fakes;
+using Biome.Configs.Installers.Mock;
 using NUnit.Framework;
 using Object = UnityEngine.Object;
 

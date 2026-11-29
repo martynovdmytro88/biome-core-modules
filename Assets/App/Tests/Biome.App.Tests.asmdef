@@ -3,6 +3,8 @@
     "rootNamespace": "Biome.App.Tests",
     "references": [
         "Biome.App",
+        "Biome.GameStates",
+        "Biome.App.Generated",
         "VContainer",
         "Biome.EventBus.Abstract",
         "Biome.LocalStore.Abstract",

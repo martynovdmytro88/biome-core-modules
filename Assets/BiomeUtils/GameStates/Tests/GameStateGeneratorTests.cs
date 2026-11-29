@@ -75,8 +75,8 @@ namespace Biome.Utils.GameStates.Tests
         public IEnumerator CreateGameState_Sample_CompilesToStateAndInstallerPair()
         {
             Assume.That(
-                CompilationPipeline.GetAssemblies(AssembliesType.Editor).Any(editorAssembly => editorAssembly.name == "Biome.GameStates.Installers"),
-                "the state installer template derives from the host's installers layer");
+                CompilationPipeline.GetAssemblies(AssembliesType.Editor).Any(editorAssembly => editorAssembly.name == "Biome.GameStates"),
+                "the state installer template derives from the package base");
 
             var env = GameStateGenerator.CreateGameState(SampleId, TempRoot);
             Assert.AreEqual(ResultCode.Ok, env.Code, env.Message);
@@ -112,7 +112,7 @@ namespace Biome.Utils.GameStates.Tests
             Assert.IsNotNull(installerType);
             Assert.IsTrue(stateType.GetInterfaces().Any(type => type.FullName == "Biome.GameStates.Abstract.IGameState"));
             Assert.AreEqual("Biome.GameStates.Abstract.GameStateBase", stateType.BaseType?.FullName);
-            Assert.AreEqual("Biome.GameStates.Installers.StateInstallerBase", installerType.BaseType?.FullName);
+            Assert.AreEqual("Biome.GameStates.StateInstallerBase", installerType.BaseType?.FullName);
             Assert.IsTrue(stateType.IsSealed && installerType.IsSealed);
             Assert.IsNotNull(installerType.GetConstructor(BindingFlags.Public | BindingFlags.Instance, null, System.Type.EmptyTypes, null));
         }

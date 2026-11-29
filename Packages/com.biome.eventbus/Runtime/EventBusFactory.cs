@@ -13,15 +13,14 @@ namespace Biome.EventBus
         /// <summary>
         /// Creates a synchronous base bus.
         /// </summary>
-        /// <param name="config">The bus settings.</param>
+        /// <param name="config">The bus settings; <c>null</c> takes the defaults of a new <see cref="EventBusConfig"/>.</param>
         /// <param name="errorSink">Receives listener exceptions; <c>null</c> logs them to the Unity console.</param>
         /// <param name="trace">Receives dispatch traces; used only when <see cref="EventBusConfig.TracingEnabled"/> is set.</param>
         /// <returns>A new bus bound to the calling thread.</returns>
-        /// <exception cref="System.ArgumentNullException"><paramref name="config"/> is <c>null</c>.</exception>
         /// <exception cref="System.ArgumentOutOfRangeException"><see cref="EventBusConfig.MaxDispatchDepth"/> is below 1.</exception>
-        public static IEventBus Create(EventBusConfig config, IEventErrorSink errorSink = null, IEventTrace trace = null)
+        public static IEventBus Create(EventBusConfig config = null, IEventErrorSink errorSink = null, IEventTrace trace = null)
         {
-            return new EventBus(config, errorSink, trace);
+            return new EventBus(config ?? new EventBusConfig(), errorSink, trace);
         }
     }
 }

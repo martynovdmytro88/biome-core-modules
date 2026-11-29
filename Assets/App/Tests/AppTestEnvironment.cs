@@ -1,4 +1,5 @@
 using Biome.Configs.Abstract;
+using Biome.Configs.Installers.Mock;
 using UnityEngine;
 
 namespace Biome.App.Tests
@@ -14,7 +15,7 @@ namespace Biome.App.Tests
         internal static IConfigsEnvironment NamedByRoot()
         {
             var root = Resources.Load<AppCompositionRoot>(AppCompositionRoot.ResourcePath);
-            return root.SelectProfile().Scope.Environment;
+            return ((AppProfileScope)root.SelectProfile().Scope).Environment;
         }
     }
 }

@@ -15,7 +15,7 @@ namespace Biome.App.Tests
         [Test]
         public void Prod_PlayerDataService_Resolves()
         {
-            var container = AppCompositionRoot.Active.Container;
+            var container = TestRoot.Active.Container;
 
             var service = container.Resolve<IPlayerDataService>();
 

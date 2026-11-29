@@ -26,7 +26,7 @@ Here (session 08 retires these):
 
 ## Initialization
 
-`AppProfileScope` registers `PlayerDataRecord` in the LocalStore registry and adds `PlayerDataInstaller`; the service
+`AppInputs.LocalStoreRegistry` registers `PlayerDataRecord` in the LocalStore registry and the generated `AppModules` adds `PlayerDataInstaller`; the service
 reads the record when the container builds it.
 
 ## Extension rule

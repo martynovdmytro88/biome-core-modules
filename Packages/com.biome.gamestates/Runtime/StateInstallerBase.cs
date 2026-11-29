@@ -3,7 +3,7 @@ using System.Threading;
 using Biome.GameStates.Abstract;
 using Cysharp.Threading.Tasks;
 
-namespace Biome.GameStates.Installers
+namespace Biome.GameStates
 {
     /// <summary>
     /// The installer of one base state: it loads its own content first, then its dependents in declared order, and unloads

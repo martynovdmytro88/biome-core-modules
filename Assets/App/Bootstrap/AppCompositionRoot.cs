@@ -3,19 +3,15 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using VContainer;
-using VContainer.Unity;
-using Object = UnityEngine.Object;
 
 namespace Biome.App
 {
     /// <summary>
     /// The app's composition root. Before the first scene loads, the bootstrap loads this asset from
-    /// <c>Resources/</c>, selects a profile (an <see cref="AppProfile"/>) and raises its scope as VContainer's root
-    /// scope: one instance in DontDestroyOnLoad, the parent of every scene <see cref="LifetimeScope"/> with no setup,
-    /// disposed when it is destroyed (quit / leaving play mode). The <see cref="VContainerSettings"/> it needs is
-    /// created in code and held here — the project carries no settings asset. Selection only: it names no module type and
-    /// no environment — the profile carries both.
+    /// <c>Resources/</c>, selects a profile (an <see cref="AppProfile"/>) and raises its scope (an <see cref="IAppScope"/>)
+    /// as the root: the scope's container is the host's <c>di</c> variant's business (the VContainer variant: one instance
+    /// in DontDestroyOnLoad, the parent of every scene scope, disposed when it is destroyed). Selection only: it names no
+    /// container type, no module type and no environment — the profile carries them.
     /// </summary>
     [CreateAssetMenu(menuName = "Biome/App Composition Root", fileName = ResourcePath)]
     public sealed class AppCompositionRoot : ScriptableObject
@@ -33,11 +29,10 @@ namespace Biome.App
         [SerializeField, Tooltip("File name (no extension) of the AppProfile in a Resources folder that the launch raises.")]
         private string _profileId;
 
-        private static VContainerSettings s_Settings;
-        private static LifetimeScope s_Retired; // shut down, its Destroy still pending until the end of the frame
+        private static IAppScope s_Retired; // shut down, its destruction still pending until the end of the frame
 
         /// <summary>The live root scope; null before the bootstrap and after <see cref="Shutdown"/>.</summary>
-        public static LifetimeScope Active { get; private set; }
+        public static IAppScope Active { get; private set; }
 
         /// <summary>Loads the AppProfile named by the root's id from Resources; throws naming the id when it is blank or unknown.</summary>
         public AppProfile SelectProfile()
@@ -71,7 +66,6 @@ namespace Biome.App
         private static void ResetStatics()
         {
             Active = null;
-            s_Settings = null;
             s_Retired = null;
         }
 
@@ -86,15 +80,15 @@ namespace Biome.App
 
             var scope = Raise(root.SelectProfile());
             var ct = Application.exitCancellationToken;
-            root.RunFlowWhenBootedAsync(scope.Container, ct).Forget();
+            root.RunFlowWhenBootedAsync(scope, ct).Forget();
         }
 
         /// <summary>
         /// Starts the state flow (whose Init state initialises the configs) only when the game booted from the Boot
         /// scene: the active scene is checked one frame after the boot, so test runs (which start from their own scene)
-        /// never start the flow.
+        /// never start the flow. Once the flow entered its first state the scope's <see cref="IAppScope.OnInitComplete"/> runs.
         /// </summary>
-        internal async UniTask RunFlowWhenBootedAsync(IObjectResolver resolver, CancellationToken ct)
+        internal async UniTask RunFlowWhenBootedAsync(IAppScope scope, CancellationToken ct)
         {
             await UniTask.NextFrame(ct);
             if (SceneManager.GetActiveScene().buildIndex != BootSceneBuildIndex)
@@ -102,7 +96,8 @@ namespace Biome.App
                 return;
             }
 
-            await resolver.Resolve<StateFlowStarter>().RunAsync(ct);
+            await scope.Resolve<StateFlowStarter>().RunAsync(ct);
+            scope.OnInitComplete();
         }
 
         /// <summary>
@@ -110,7 +105,7 @@ namespace Biome.App
         /// receives the profile before it builds. Throws for a null or incomplete profile, while a root is up, and in
         /// the same frame as <see cref="Shutdown"/> (the old instance is destroyed at the end of the frame).
         /// </summary>
-        internal static LifetimeScope Raise(AppProfile profile)
+        internal static IAppScope Raise(AppProfile profile)
         {
             if (profile == null)
             {
@@ -123,19 +118,7 @@ namespace Biome.App
                 throw new InvalidOperationException("AppCompositionRoot: a root scope is already up; Shutdown() first.");
             }
 
-            if (s_Settings == null)
-            {
-                s_Settings = CreateInstance<VContainerSettings>();
-                s_Settings.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            }
-
-            s_Settings.RootLifetimeScope = profile.Scope;
-            LifetimeScope instance;
-            using (AppProfileScope.Handover(profile))
-            {
-                instance = s_Settings.GetOrCreateRootLifetimeScopeInstance();
-            }
-
+            var instance = profile.Scope.RaiseRoot(profile);
             if (ReferenceEquals(instance, s_Retired))
             {
                 throw new InvalidOperationException(
@@ -146,13 +129,13 @@ namespace Biome.App
             return instance;
         }
 
-        /// <summary>Destroys the root; its OnDestroy disposes the container, and with it every scope under its GameObject.</summary>
+        /// <summary>Shuts the root down: its container is disposed, and with it every scope it owns.</summary>
         internal static void Shutdown()
         {
             if (Active != null)
             {
                 s_Retired = Active;
-                Object.Destroy(Active.gameObject);
+                Active.Shutdown();
             }
 
             Active = null;
