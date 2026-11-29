@@ -3,7 +3,8 @@
   "version": "0.1.3",
   "displayName": "Biome GameStates",
   "description": "The GameStates module contract: state, state machine, sub-state, transition and scenario interfaces with their fakes and the host skeleton templates. The implementation lives in the host.",
-  "unity": "6000.5",
+  "unity": "6000.6",
+  "unityRelease": "11f1",
   "dependencies": {
     "com.biome.eventbus": "0.1.3",
     "com.biome.assets": "0.1.3",
