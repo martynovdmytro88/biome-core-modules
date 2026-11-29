@@ -3,6 +3,13 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.3.0] — 2026-11-29
+
+### Added
+- `StateInstallerBase` (`Runtime`, namespace `Biome.GameStates`) moved in from the host installers layer: it has no DI
+  types, so a container-free host (the App core) derives its state installers from the package. The state installer
+  template (`Templates~/States/StateInstaller.cs.txt`) uses the new namespace.
+
 ## [0.2.0] — 2026-11-29
 
 ### Added

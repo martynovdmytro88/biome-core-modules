@@ -72,7 +72,7 @@ namespace Biome.App.Tests
 
             Assert.That(game, Is.Not.Null);
             Assert.DoesNotThrow(game.Validate);
-            Assert.That(game.Scope.Environment, Is.Not.Null);
+            Assert.That(((AppProfileScope)game.Scope).Environment, Is.Not.Null);
             Assert.That(game.Scope, Is.InstanceOf<GameScope>());
         }
 

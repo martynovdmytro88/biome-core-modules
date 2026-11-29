@@ -15,6 +15,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using VContainer;
+using VContainer.Unity;
 using Object = UnityEngine.Object;
 
 namespace Biome.App.Tests
@@ -61,7 +62,7 @@ namespace Biome.App.Tests
 
             AppCompositionRoot.Shutdown();
             await UniTask.NextFrame();
-            var container = AppCompositionRoot.Raise(game).Container;
+            var container = ((LifetimeScope)AppCompositionRoot.Raise(game)).Container;
             var bases = new List<Type>();
             using (container.Resolve<IEventBus>().Subscribe<StateSwitchedEvent>((in StateSwitchedEvent e) => AddBase(bases, e)))
             {
@@ -85,7 +86,7 @@ namespace Biome.App.Tests
 
             AppCompositionRoot.Shutdown();
             await UniTask.NextFrame();
-            var container = AppCompositionRoot.Raise(profile).Container;
+            var container = ((LifetimeScope)AppCompositionRoot.Raise(profile)).Container;
             var bases = new List<Type>();
             var errors = new List<Type>();
             var bus = container.Resolve<IEventBus>();

@@ -1,0 +1,27 @@
+{
+  "variant": "vcontainer",
+  "modules": [
+    "com.biome.eventbus",
+    "com.biome.localstore",
+    "com.biome.playerdata",
+    "com.biome.assets",
+    "com.biome.configs",
+    "com.biome.gamestates"
+  ],
+  "installers": "Assets/App/Modules/{Module}/Installers",
+  "app": "Assets/App/Generated",
+  "app-tests": "Assets/App/Generated/Tests",
+  "inputs": {
+    "EventBusConfig": "null",
+    "ILocalStoreRegistry": "inputs.LocalStoreRegistry",
+    "LocalStoreLimits": "inputs.LocalStoreLimits",
+    "IConfigsEnvironment": "inputs.Environment",
+    "IBaseStateDescriptorProvider": "inputs.Descriptors",
+    "IStateLogSink": "new global::Biome.GameStates.Installers.DebugStateLogSink()"
+  },
+  "overrides": {
+    "IPlayerDataNotifications": "Biome.PlayerData.Installers.EventBusPlayerDataNotifications",
+    "IStateNotifications": "Biome.GameStates.Installers.EventBusStateNotifications"
+  },
+  "profiles": ["Game", "Test"]
+}

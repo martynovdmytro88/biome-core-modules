@@ -1,6 +1,6 @@
 {
   "name": "com.biome.eventbus",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Biome EventBus",
   "description": "The EventBus module: typed fact channels, publisher and subscriber interfaces, the delivery config, the derivable base bus with its factory and default error sink, and the recording fake.",
   "unity": "6000.6",

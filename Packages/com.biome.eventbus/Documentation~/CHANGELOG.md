@@ -3,6 +3,12 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.3.0] — 2026-11-29
+
+### Changed
+- `EventBusFactory.Create`: `config` is optional; `null` takes the defaults of a new `EventBusConfig`, as the manifest
+  declares the input optional (the `di` generator passes the host's value or none).
+
 ## [0.2.0] — 2026-11-29
 
 ### Added

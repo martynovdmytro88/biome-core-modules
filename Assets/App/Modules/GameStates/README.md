@@ -19,11 +19,14 @@ to the base with the machine, sub-state, routing, flow-config and hook tests).
 
 Here (session 08 retires these):
 
-- `Biome.GameStates.Installers` (`Installers/`, not auto-referenced) - `GameStatesInstaller` (the machine from
-  `GameStatesFactory.CreateMachine` as `IGameStateMachine`, per-state scopes over VContainer: Init scope under the app
-  resolver, one child scope per base state), `EventBusStateNotifications` registered as the port — the host bridge that
-  publishes `StateSwitchedEvent` and `StateErrorEvent` through the scope's `IEventPublisher`, so the app behaves as
-  before — and `StateInstallerBase` (the per-state load/unload order).
+- `Biome.GameStates.Installers` (`Installers/`, not auto-referenced) - emitted by `Tools/di-gen` (do not edit):
+  `GameStatesInstaller` from the manifest (the machine from `GameStatesFactory.CreateMachine` as `IGameStateMachine`,
+  the host inputs `IBaseStateDescriptorProvider` · `IStateLogSink`) and the VContainer child-scope adapter from the
+  variant template (`StateScopesInstaller` with `AddState`, which registers `IStateScopeFactory`: the Init scope under the
+  app resolver, one child scope per base state; `StateScopeFactory` · `StateScope` · `StateRegistration`). Hand-written:
+  `EventBusStateNotifications`, the host bridge `di.json` overrides the port with (it publishes `StateSwitchedEvent` and
+  `StateErrorEvent` through `IEventPublisher`), and `DebugStateLogSink`. `StateInstallerBase` (the per-state load/unload
+  order) is the package's (`Biome.GameStates`).
 - `Biome.GameStates.Installers.Mock` (`InstallersMock/`, Editor-only) - `GameStatesInstallerMock` registers a caller-supplied fake `IGameStateMachine`.
 - `Biome.GameStates.Tests.Host` (`Tests/Host/`, EditMode) - the installer and installer-order tests in a VContainer
   container, and the bridge publishing a switch and a failure on the bus.

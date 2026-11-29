@@ -6,6 +6,7 @@ using Biome.Assets.Abstract;
 using Biome.Assets.Fakes;
 using Biome.EventBus.Abstract;
 using Biome.EventBus.Fakes;
+using Biome.GameStates;
 using Biome.GameStates.Abstract;
 using Biome.GameStates.Data;
 using Biome.GameStates.Events;
@@ -150,7 +151,9 @@ namespace Biome.GameStates.Tests.Host
             builder.Register<IAssetsService>(_ => FakeAssets.CreateService(backend), Lifetime.Singleton);
             builder.RegisterInstance<IEventPublisher>(bus ?? new RecordingEventBus());
             builder.RegisterInstance(probe);
-            new GameStatesInstaller(new Descriptors(), new SilentSink())
+            var descriptors = new Descriptors();
+            new GameStatesInstaller(descriptors, new SilentSink()).Install(builder);
+            new StateScopesInstaller(descriptors)
                 .AddState<InitState>(b => b.Register<InitService>(Lifetime.Singleton))
                 .AddState<MenuState>(b =>
                 {

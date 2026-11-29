@@ -1,0 +1,8 @@
+{
+  "name": "vcontainer",
+  "container": "jp.hadashikick.vcontainer",
+  "capabilities": ["collection", "open-generic", "child-scope", "scoped-disposal"],
+  "provides": {
+    "com.biome.gamestates": ["IStateScopeFactory"]
+  }
+}

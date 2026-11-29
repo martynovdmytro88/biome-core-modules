@@ -2,10 +2,11 @@ using System;
 using System.Reflection;
 using Biome.Configs.Abstract;
 using Biome.Configs.Config;
+using Biome.Configs.Fakes;
 using UnityEditor;
 using UnityEngine;
 
-namespace Biome.Configs.Fakes
+namespace Biome.Configs.Installers.Mock
 {
     /// <summary>
     /// The test seam that hands a test its <see cref="IConfigsEnvironment"/>: by an asset name in Resources, from a

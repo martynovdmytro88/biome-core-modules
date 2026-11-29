@@ -187,7 +187,16 @@ namespace Biome.EventBus.Editor.Tests.Base
                 Assert.That(received, Is.EqualTo(5));
             }
 
-            Assert.Throws<ArgumentNullException>(() => EventBusFactory.Create(null));
+            using (IEventBus defaults = EventBusFactory.Create())
+            {
+                var received = 0;
+                defaults.Subscribe((in TestDamageDealt e) => received += e.Amount);
+                defaults.Publish(new TestDamageDealt(3));
+
+                Assert.That(received, Is.EqualTo(3), "no config takes the defaults of a new EventBusConfig");
+            }
+
+            Assert.Throws<ArgumentNullException>(() => new EventBus(null));
         }
 
         // ---- B10 derive ----------------------------------------------------------------------------------------
