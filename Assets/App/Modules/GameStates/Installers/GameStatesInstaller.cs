@@ -11,7 +11,9 @@ namespace Biome.GameStates.Installers
     /// <summary>
     /// Registers the state machine in the app scope as <see cref="IGameStateMachine"/> and the scope factory under it.
     /// Each base state is declared with <c>AddState</c>: its own scope registers the state, its optional installer and
-    /// whatever the install action adds (sub-states, the scenario handler of the Init scope). The app scope must provide
+    /// whatever the install action adds (sub-states, the scenario handler of the Init scope). The machine is the
+    /// package's <see cref="GameStatesFactory.CreateMachine"/> and reports through <see cref="EventBusStateNotifications"/>
+    /// (the bridge of the port to the scope's <see cref="IEventPublisher"/>). The app scope must provide
     /// <see cref="IAssetsService"/> and <see cref="IEventPublisher"/>; <see cref="IStateTransition"/> registrations are
     /// picked up when present.
     /// </summary>
@@ -67,12 +69,13 @@ namespace Biome.GameStates.Installers
             builder.Register<IStateScopeFactory>(
                 resolver => new StateScopeFactory(resolver, descriptors, states),
                 Lifetime.Singleton);
+            builder.Register<EventBusStateNotifications>(Lifetime.Singleton).As<IStateNotifications>();
             builder.Register<IGameStateMachine>(
-                resolver => new GameStateMachine(
+                resolver => GameStatesFactory.CreateMachine(
                     resolver.Resolve<IStateScopeFactory>(),
                     descriptors,
-                    resolver.Resolve<IAssetsService>().GlobalContext,
-                    resolver.Resolve<IEventPublisher>(),
+                    resolver.Resolve<IAssetsService>(),
+                    resolver.Resolve<IStateNotifications>(),
                     logSink,
                     ResolveTransitions(resolver)),
                 Lifetime.Singleton);

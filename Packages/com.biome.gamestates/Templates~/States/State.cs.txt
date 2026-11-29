@@ -1,0 +1,22 @@
+using System.Threading;
+using Biome.GameStates.Abstract;
+using Cysharp.Threading.Tasks;
+
+namespace {{Namespace}}
+{
+    /// <summary>The {{StateId}} state: a shell with its scene; the behaviour comes later.</summary>
+    public sealed class {{StateId}}State : GameStateBase
+    {
+        /// <summary>The state's work starts: the behaviour lives here.</summary>
+        protected override UniTask OnEnter(CancellationToken ct)
+        {
+            return UniTask.CompletedTask;
+        }
+
+        /// <summary>Every preparation is done: hide the transition screen and enable input here, if the state needs it.</summary>
+        protected override UniTask OnStateLoaded(CancellationToken ct)
+        {
+            return UniTask.CompletedTask;
+        }
+    }
+}

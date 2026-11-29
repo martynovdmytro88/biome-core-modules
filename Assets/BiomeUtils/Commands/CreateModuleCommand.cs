@@ -48,15 +48,21 @@ namespace Biome.Utils.Commands
                     return BiomeEnvelope.Fail(Name, "from_package and with apply only with host_only");
 
                 string templates = null;
+                List<string> layers = null;
                 if (host_only)
                 {
                     if (string.IsNullOrWhiteSpace(from_package))
                         return BiomeEnvelope.Fail(Name, "host_only needs from_package");
+                    layers = OptionalLayers(with, with_events, out var problem);
+                    if (problem != null) return BiomeEnvelope.Fail(Name, problem);
                     templates = BiomeUtilsPaths.PackageTemplates(from_package);
                     if (templates == null)
                         return BiomeEnvelope.Fail(Name, $"package '{from_package}' is not installed — add it to Packages/manifest.json");
                     if (!Directory.Exists(templates))
                         return BiomeEnvelope.Fail(Name, $"package '{from_package}' has no {BiomeUtilsPaths.PackageTemplatesFolder}/");
+                    // A package whose host layers moved in (0.2.0) may keep component templates only.
+                    if (!Directory.Exists(Path.Combine(templates, "Runtime")))
+                        return BiomeEnvelope.Fail(Name, $"package '{from_package}' has no host-layer templates in {BiomeUtilsPaths.PackageTemplatesFolder}/ (no Runtime/)");
                     if (string.IsNullOrEmpty(name))
                         name = ModuleGenerator.ModuleNameFromTemplates(templates);
                 }
@@ -69,8 +75,6 @@ namespace Biome.Utils.Commands
                 ModuleGenerationResult result;
                 if (host_only)
                 {
-                    var layers = OptionalLayers(with, with_events, out var problem);
-                    if (problem != null) return BiomeEnvelope.Fail(Name, problem);
                     result = ModuleGenerator.CreateHostOnly(name, home, templates, BiomeUtilsPaths.ProjectRoot, layers);
                 }
                 else

@@ -128,18 +128,10 @@ namespace Biome.Utils.Commands.Tests
         private const string TempRoot = "Temp/BiomeUtilsHostOnlyTests";
         private const string ModulesHome = TempRoot + "/Modules";
 
-        private static readonly string[] s_packages =
-        {
-            GameStatesPackage,
-        };
-
         private static string ModulesAbs => BiomeUtilsPaths.Absolute(ModulesHome);
 
         [SetUp] public void SetUp() => TearDown();
         [TearDown] public void TearDown() { if (Directory.Exists(BiomeUtilsPaths.Absolute(TempRoot))) Directory.Delete(BiomeUtilsPaths.Absolute(TempRoot), true); }
-
-        private static ModuleGenerationResult LayProbe(string package, params string[] optional) =>
-            ModuleGenerator.CreateHostOnly("Probe", ModulesAbs, BiomeUtilsPaths.PackageTemplates(package), BiomeUtilsPaths.ProjectRoot, optional);
 
         // The host-layer templates EventBus carried before its Runtime moved into the package (0.2.0), as a fixture.
         private static readonly string[] s_fixtureTemplates =
@@ -150,16 +142,22 @@ namespace Biome.Utils.Commands.Tests
             "Tests/Host/Biome.EventBus.Tests.Host.asmdef", "Tests/Host/ProductionEventBusContractTests.cs",
         };
 
-        private static ModuleGenerationResult LayFixtureProbe()
+        // The optional Events layer GameStates carried before its Events moved into the package (0.2.0), as a fixture.
+        private static readonly string[] s_fixtureEventsTemplates =
+        {
+            "Events/Biome.GameStates.Events.asmdef", "Events/StateSwitchedEvent.cs",
+        };
+
+        private static ModuleGenerationResult LayFixtureProbe(params string[] optional)
         {
             var templates = BiomeUtilsPaths.Absolute(TempRoot + "/" + BiomeUtilsPaths.PackageTemplatesFolder);
-            foreach (var file in s_fixtureTemplates)
+            foreach (var file in s_fixtureTemplates.Concat(s_fixtureEventsTemplates))
             {
                 var path = Path.Combine(templates, file + ".txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 if (!File.Exists(path)) File.WriteAllText(path, "// " + file);
             }
-            return ModuleGenerator.CreateHostOnly("Probe", ModulesAbs, templates, BiomeUtilsPaths.ProjectRoot);
+            return ModuleGenerator.CreateHostOnly("Probe", ModulesAbs, templates, BiomeUtilsPaths.ProjectRoot, optional);
         }
 
         [Test]
@@ -198,27 +196,12 @@ namespace Biome.Utils.Commands.Tests
         [Test]
         public void OptionalLayers_LaidOnRequest_AbsentOneIsAWarning()
         {
-            var withEvents = LayProbe(GameStatesPackage, "Events");
+            var withEvents = LayFixtureProbe("Events");
             Assert.That(File.Exists(Path.Combine(ModulesAbs, "Probe", "Events", "Biome.GameStates.Events.asmdef")));
             Assert.That(withEvents.warnings, Is.Empty);
 
-            var noEditor = LayProbe(GameStatesPackage, "Editor");
+            var noEditor = LayFixtureProbe("Editor");
             Assert.That(noEditor.warnings.Single(), Does.StartWith("no-template: the package has no Editor/"));
-        }
-
-        [TestCaseSource(nameof(s_packages))]
-        public void Templates_HaveEveryHostLayer_AndConsistentAsmdefs(string package)
-        {
-            var templates = BiomeUtilsPaths.PackageTemplates(package);
-            Assert.That(ModuleGenerator.ModuleNameFromTemplates(templates), Is.Not.Empty);
-            foreach (var layer in ModuleGenerator.HostLayers)
-                Assert.That(Directory.GetFiles(Path.Combine(templates, layer), "*.cs.txt", SearchOption.AllDirectories), Is.Not.Empty, layer);
-            foreach (var file in Directory.GetFiles(templates, "*.asmdef.txt", SearchOption.AllDirectories))
-            {
-                var asmdef = JObject.Parse(File.ReadAllText(file));
-                Assert.That(asmdef["name"].ToString() + ".asmdef.txt", Is.EqualTo(Path.GetFileName(file)));
-                Assert.That(asmdef["rootNamespace"].ToString(), Is.EqualTo(asmdef["name"].ToString()), file);
-            }
         }
 
         [Test]
@@ -230,6 +213,13 @@ namespace Biome.Utils.Commands.Tests
             Assert.That(env.Code, Is.EqualTo(ResultCode.Fail));
             Assert.That(env.Message, Does.Contain(BiomeUtilsPaths.PackageTemplatesFolder));
             Assert.That(Directory.Exists(ModulesAbs), Is.False);
+
+            // GameStates 0.2.0 keeps only its component templates (Templates~/States): no host layer to lay.
+            var states = CreateModuleCommand.CreateModule(host_only: true, from_package: GameStatesPackage, output_root: ModulesHome);
+
+            Assert.That(states.Code, Is.EqualTo(ResultCode.Fail));
+            Assert.That(states.Message, Does.Contain("host-layer templates"));
+            Assert.That(Directory.Exists(ModulesAbs), Is.False);
         }
 
         [Test]
@@ -237,43 +227,12 @@ namespace Biome.Utils.Commands.Tests
         {
             Assert.That(CreateModuleCommand.CreateModule(host_only: true, output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
             Assert.That(CreateModuleCommand.CreateModule("Probe", from_package: EventBusPackage, output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
-            Assert.That(CreateModuleCommand.CreateModule(host_only: true, from_package: GameStatesPackage, with: "Nope", output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
+            Assert.That(CreateModuleCommand.CreateModule("Probe", host_only: true, from_package: GameStatesPackage, with: "Nope", output_root: ModulesHome).Code, Is.EqualTo(ResultCode.Fail));
 
             var absent = CreateModuleCommand.CreateModule(host_only: true, from_package: "com.biome.absent", output_root: ModulesHome);
             Assert.That(absent.Code, Is.EqualTo(ResultCode.Fail));
             Assert.That(absent.Message, Does.Contain("com.biome.absent"));
             Assert.That(Directory.Exists(ModulesAbs), Is.False);
-        }
-
-        [UnityTest]
-        public IEnumerator Skeleton_Compiles([ValueSource(nameof(s_packages))] string package)
-        {
-            var editorAssemblies = CompilationPipeline.GetAssemblies(AssembliesType.Editor);
-            Assume.That(editorAssemblies.Any(a => a.name == "VContainer"), "the skeleton's installers need VContainer, a host dependency");
-
-            ModuleGenerator.CreateHostOnly("Probe", ModulesAbs, BiomeUtilsPaths.PackageTemplates(package), BiomeUtilsPaths.ProjectRoot, ModuleGenerator.OptionalHostLayers);
-
-            // The sources sit outside Assets/, so nothing is imported and no domain reload happens.
-            var sources = Directory.GetFiles(Path.Combine(ModulesAbs, "Probe"), "*.cs", SearchOption.AllDirectories)
-                .Select(BiomeUtilsPaths.ToProjectRelative)
-                .ToArray();
-            var builder = new AssemblyBuilder(TempRoot + "/Probe.dll", sources)
-            {
-                // The host test assemblies are Editor-only, and Tests/Editor uses the UnityEditor API.
-                flags = AssemblyBuilderFlags.EditorAssembly,
-                referencesOptions = ReferencesOptions.UseEngineModules,
-                additionalReferences = editorAssemblies.Select(a => a.outputPath)
-                    .Append(typeof(Assert).Assembly.Location)
-                    .ToArray(),
-            };
-            UnityEditor.Compilation.CompilerMessage[] messages = null;
-            builder.buildFinished += (path, result) => messages = result;
-
-            Assert.That(builder.Build(), "the assembly build did not start");
-            while (messages == null) yield return null;
-
-            var errors = messages.Where(m => m.type == CompilerMessageType.Error).Select(m => m.message).ToArray();
-            Assert.That(errors, Is.Empty, string.Join("\n", errors));
         }
     }
 

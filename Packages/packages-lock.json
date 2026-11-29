@@ -28,8 +28,7 @@
       "depth": 0,
       "source": "embedded",
       "dependencies": {
-        "com.biome.eventbus": "0.1.3",
-        "com.biome.assets": "0.1.3",
+        "com.biome.assets": "0.2.0",
         "com.cysharp.unitask": "2.5.11"
       }
     },

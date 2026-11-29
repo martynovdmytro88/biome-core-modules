@@ -22,11 +22,12 @@ never be edited by hand (`discover --mode check` reports drift).
 
 Read once per domain reload (`BiomeUtilsConfig.Current`). `modulesFolder` and `statesRoot` are relative to `Assets/`;
 `asmdefRoot` is the one asmdef / namespace root (`{asmdefRoot}.<Module>[.<Part>]`); `appNamespace` is the namespace of a
-generated game state. `create_game_state` needs `appNamespace` and `statesRoot` and fails naming them when they are
-absent; the other tools need only the first two. Agreement of `modulesFolder` and `asmdefRoot` with the vault's
-`CONFIGS/project-identity.md` (`project-name` → `<project-name>/Modules`, `asmdef-root`) is a `discover --mode check`
-item (`identity_path`, default `../CONFIGS/project-identity.md` relative to the Unity project root), never a rule to
-remember.
+generated game state. `create_game_state` (`GameStates/`, a thin wrapper over the generator core of
+`com.biome.gamestates`, templates in its `Templates~/States`; the menu window `Biome/GameStates/Create State…` is the
+package's) needs `appNamespace` and `statesRoot` and fails naming them when they are absent; the other tools need only
+the first two. Agreement of `modulesFolder` and `asmdefRoot` with the vault's `CONFIGS/project-identity.md`
+(`project-name` → `<project-name>/Modules`, `asmdef-root`) is a `discover --mode check` item (`identity_path`, default
+`../CONFIGS/project-identity.md` relative to the Unity project root), never a rule to remember.
 
 ## The callable convention (set here by example)
 
@@ -85,7 +86,8 @@ for exceptions). It travels inside the pipeline's own envelope: `unity command �
 ```bash
 unity command create_module --name Foo --format json
 unity command create_module --name Foo --with_events true --format json
-unity command create_module --host_only true --from_package com.biome.gamestates --with Events --format json
+unity command create_module --host_only true --from_package com.biome.<m> --with Events --format json
+unity command create_game_state --state_id Shop --format json
 unity command discover --path Assets/<modulesFolder>/Foo --mode refresh --format json
 unity command discover --path Assets/<modulesFolder>/Foo --mode check --format json
 unity command invoke --path Assets/<modulesFolder>/Foo --function DoThing --params '{"x":1}' --format json
@@ -129,6 +131,8 @@ are (`<path>.txt` → `<path>`, no placeholders) into `Assets/<modulesFolder>/<M
 - never `Abstract/ Data/ Fakes/` and no module README;
 - `<Module>` comes from `Templates~/Runtime/<Root>.<Module>.asmdef.txt`; `--name` overrides only the folder;
 - an existing file is never overwritten and is listed in `skipped[]`; a re-run creates nothing.
+- a package whose host layers moved in (the `com.biome.*` packages from 0.2.0) has no `Templates~/` or keeps only
+  component templates there (GameStates: `Templates~/States`); host-only mode then fails naming the package.
 
 The payload is the same `{ modulePath, created[], skipped[], warnings[] }`. `--output_root` replaces the modules home, for
 tests and for a probe outside `Assets/`: a skeleton laid under `Assets/` beside the live module of the same package

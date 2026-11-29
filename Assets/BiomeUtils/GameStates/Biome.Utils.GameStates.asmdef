@@ -3,6 +3,7 @@
     "rootNamespace": "Biome.Utils.GameStates",
     "references": [
         "Biome.Utils.Commands",
+        "Biome.GameStates.Editor",
         "Unity.Pipeline",
         "Unity.Pipeline.Editor"
     ],
