@@ -6,6 +6,6 @@ namespace Biome.Assets.Fakes
     public static class FakeAssets
     {
         /// <summary>One <see cref="IAssetsService"/> over <paramref name="backend"/>; the instance is <see cref="System.IDisposable"/>.</summary>
-        public static IAssetsService CreateService(FakeAssetBackend backend) => new AssetsService(backend);
+        public static IAssetsService CreateService(FakeAssetBackend backend) => AssetsFactory.Create(backend);
     }
 }

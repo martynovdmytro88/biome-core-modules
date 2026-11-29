@@ -1,8 +1,0 @@
-using Biome.Assets.Abstract;
-
-namespace Biome.Assets
-{
-    internal sealed class AssetsService
-    {
-    }
-}

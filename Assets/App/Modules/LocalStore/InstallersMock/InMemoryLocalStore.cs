@@ -5,9 +5,9 @@ using Biome.LocalStore.Config;
 namespace Biome.LocalStore.Fakes
 {
     /// <summary>
-    /// The public entry to the fake: the real LocalStore core over the in-memory seam fake, so that a consumer's
-    /// tests and the mock profile run the production logic with no PlayerPrefs. Limits are
-    /// <see cref="LocalStoreLimits.Placeholder"/>.
+    /// The public entry to the fake: the package's base store (<see cref="LocalStoreFactory.Create"/>) over the
+    /// in-memory seam fake, so that a consumer's tests and the mock profile run the production logic with no
+    /// PlayerPrefs. Limits are <see cref="LocalStoreLimits.Placeholder"/>.
     /// </summary>
     public static class InMemoryLocalStore
     {
@@ -19,7 +19,7 @@ namespace Biome.LocalStore.Fakes
                 throw new ArgumentNullException(nameof(registry));
             }
 
-            return new LocalStore(new InMemoryLocalStoreBackend(), registry, LocalStoreLimits.Placeholder);
+            return LocalStoreFactory.Create(new InMemoryLocalStoreBackend(), registry, LocalStoreLimits.Placeholder);
         }
     }
 }

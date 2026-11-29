@@ -1,0 +1,29 @@
+{
+    "name": "Biome.Assets.Editor.Tests.Base",
+    "rootNamespace": "Biome.Assets.Editor.Tests.Base",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Biome.Assets.Tests",
+        "Biome.Assets",
+        "Biome.Assets.Abstract",
+        "Biome.Assets.Fakes",
+        "Biome.Assets.Tests.Shared",
+        "UniTask"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
