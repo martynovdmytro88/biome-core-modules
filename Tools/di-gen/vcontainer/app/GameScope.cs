@@ -1,4 +1,4 @@
-namespace Biome.App
+namespace Biome.App.Generated
 {
     /// <summary>
     /// The game variant of the profile scope: the plugged modules over <c>EnvironmentConfig.Production</c> and the state

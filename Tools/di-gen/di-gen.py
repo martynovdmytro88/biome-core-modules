@@ -383,7 +383,7 @@ def emit_installer(package, index, host, variant):
 
 def emit_app_modules(order, index, host, variant):
     header = HEADER.format(variant=variant["name"], source=" from the module manifests")
-    lines = [header, "using System.Collections.Generic;", "using VContainer.Unity;", "", "namespace Biome.App", "{",
+    lines = [header, "using System.Collections.Generic;", "using VContainer.Unity;", "", "namespace Biome.App.Generated", "{",
              "    /// <summary>The plugged modules' installers in the generator's order (topological by <c>needs.services</c>).</summary>",
              "    public static class AppModules", "    {",
              "        /// <summary>The plugged packages, in installation order.</summary>",

@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using Biome.App.Generated;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;

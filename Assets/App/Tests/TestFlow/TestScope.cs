@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Biome.App.Generated;
 using Biome.GameStates.Abstract;
 
 namespace Biome.App.Tests

@@ -6,7 +6,7 @@ using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
-namespace Biome.App
+namespace Biome.App.Generated
 {
     /// <summary>
     /// The VContainer implementation of <see cref="IAppScope"/>: a profile's scope, raised as VContainer's root scope —

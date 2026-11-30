@@ -2,7 +2,7 @@
 //   Emitted by Tools/di-gen (variant vcontainer) from its App template. Do not edit: change the manifest,
 //   the host composition (Assets/App/di.json) or the variant template, then regenerate.
 // </auto-generated>
-namespace Biome.App
+namespace Biome.App.Generated
 {
     /// <summary>
     /// The game variant of the profile scope: the plugged modules over <c>EnvironmentConfig.Production</c> and the state
