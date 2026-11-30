@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Biome.App.Generated;
 using Biome.Configs.Abstract;
 using Biome.GameStates.Abstract;
 using Biome.EventBus.Abstract;

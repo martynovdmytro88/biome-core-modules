@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Biome.App.Generated;
 using Biome.Configs.Abstract;
 using Biome.Configs.Config;
 using Biome.EventBus.Abstract;

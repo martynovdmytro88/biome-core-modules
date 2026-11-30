@@ -1,6 +1,6 @@
 {
     "name": "Biome.App.Generated",
-    "rootNamespace": "Biome.App",
+    "rootNamespace": "Biome.App.Generated",
     "references": [
         "Biome.App",
         "VContainer",

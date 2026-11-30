@@ -1,3 +1,4 @@
+using Biome.App.Generated;
 using Biome.Configs.Abstract;
 using Biome.Configs.Installers.Mock;
 using UnityEngine;

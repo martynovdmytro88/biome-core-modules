@@ -228,6 +228,24 @@ def emitted_asmdef_references(root):
 
 
 @case
+def emitted_namespace_is_the_asmdef_name(root):
+    fixture(root)
+    _, files = di_gen.plan(root, host(root, ["com.biome.a"]))
+    asmdefs = {os.path.dirname(path): json.loads(text)
+               for path, text in files.items() if path.endswith(".asmdef")}
+    checked = 0
+    for path, text in files.items():
+        if not path.endswith(".cs") or os.path.dirname(path) not in asmdefs:
+            continue
+        asmdef = asmdefs[os.path.dirname(path)]
+        assert asmdef["rootNamespace"] == asmdef["name"], (path, asmdef["rootNamespace"])
+        namespaces = [line.split()[1] for line in text.splitlines() if line.startswith("namespace ")]
+        assert all(ns == asmdef["name"] for ns in namespaces), (path, namespaces, asmdef["name"])
+        checked += bool(namespaces)
+    assert checked >= 5, checked
+
+
+@case
 def the_repository_is_up_to_date(root):
     repo = os.path.dirname(os.path.dirname(HERE))
     assert di_gen.main(["--check", "--root", repo]) == 0

@@ -6,7 +6,7 @@
 using System.Collections.Generic;
 using VContainer.Unity;
 
-namespace Biome.App
+namespace Biome.App.Generated
 {
     /// <summary>The plugged modules' installers in the generator's order (topological by <c>needs.services</c>).</summary>
     public static class AppModules

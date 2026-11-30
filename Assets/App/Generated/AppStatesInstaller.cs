@@ -10,7 +10,7 @@ using Biome.GameStates.Installers;
 using VContainer;
 using VContainer.Unity;
 
-namespace Biome.App
+namespace Biome.App.Generated
 {
     /// <summary>
     /// The VContainer composition of the one flow the app runs: the states the catalogue declared for it, each with its own
