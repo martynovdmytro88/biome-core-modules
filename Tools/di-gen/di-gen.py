@@ -13,9 +13,11 @@ Reads the host's composition file (`Assets/App/di.json`), the `biome` section of
     python3 Tools/di-gen/di-gen.py            # write
     python3 Tools/di-gen/di-gen.py --check    # compare only: exit 1 on a stale or missing file
     python3 Tools/di-gen/di-gen.py --plan     # print the order and the emitted paths, write nothing
+    options: --root DIR (the host root) · --host FILE (di.json) · --packages-dir DIR (read every package from DIR)
 
 Last line `DI-GEN OK <n> files` · `DI-GEN STALE <k> files` · `DI-GEN REFUSE <package>: <reason>` (exit 0 · 1 · 2).
 """
+import glob
 import json
 import os
 import re
@@ -80,19 +82,56 @@ def parse_type(text):
     return match.group(1), split_top(inner)
 
 
+def is_host_module(entry):
+    """A `modules` entry naming a host module: a path relative to the host root (`Assets/.../Modules/Input`)."""
+    return "/" in entry
+
+
+def resolve_module(root, entry, packages_dir=None):
+    """The folder of one `modules` entry.
+
+    A host module: `<root>/<entry>` (its `package.json` beside the module's folders). A package: `--packages-dir` when
+    given (that folder only), else `<root>/Packages/<name>` (embedded), else the one `<root>/Library/PackageCache/<name>@*`
+    (a git or registry dependency). Zero or several cache matches refuse by name.
+    """
+    if is_host_module(entry):
+        folder = os.path.join(root, *entry.split("/"))
+        if not os.path.isfile(os.path.join(folder, "package.json")):
+            raise Refuse(entry, f"host module: no package.json in {entry}/")
+        return folder
+    if packages_dir:
+        folder = os.path.join(packages_dir, entry)
+        if not os.path.isfile(os.path.join(folder, "package.json")):
+            raise Refuse(entry, f"no package.json in {folder}")
+        return folder
+    folder = os.path.join(root, "Packages", entry)
+    if os.path.isfile(os.path.join(folder, "package.json")):
+        return folder
+    cache = os.path.join(root, "Library", "PackageCache")
+    hits = sorted(h for h in glob.glob(os.path.join(cache, glob.escape(entry) + "@*"))
+                  if os.path.isfile(os.path.join(h, "package.json")))
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise Refuse(entry, "neither Packages/<name>/package.json nor Library/PackageCache/<name>@*/package.json")
+    raise Refuse(entry, f"{len(hits)} matches in Library/PackageCache ({', '.join(os.path.basename(h) for h in hits)})")
+
+
 class Package:
-    def __init__(self, packages_dir, name):
-        self.name = name
-        self.dir = os.path.join(packages_dir, name)
+    def __init__(self, folder, name):
+        self.name = name     # the `modules` entry: a package name or a host module's path
+        self.dir = folder
         with open(os.path.join(self.dir, "package.json"), encoding="utf-8") as handle:
             self.json = json.load(handle)
         if "biome" not in self.json:
             raise Refuse(name, "no `biome` registration manifest in package.json")
         self.manifest = self.json["biome"]
-        self.version = self.json.get("version", "?")
+        self.version = self.json.get("version")
+        self.aliases = {name, self.json.get("name", name)}
         self.types = {}      # (simple, arity) -> (namespace, kind)
         self.factories = {}  # (class, method) -> [ [ (type, name, has_default) ] per overload ]
         self.runtime_assembly = None
+        self.runtime_references = []
         self._scan()
         if not self.runtime_assembly:
             raise Refuse(name, "no Runtime asmdef to name the module by")
@@ -105,7 +144,9 @@ class Package:
             for file in files:
                 if file.endswith(".asmdef") and rel == "Runtime":
                     with open(os.path.join(base, file), encoding="utf-8") as handle:
-                        self.runtime_assembly = json.load(handle)["name"]
+                        asmdef = json.load(handle)
+                    self.runtime_assembly = asmdef["name"]
+                    self.runtime_references = list(asmdef.get("references", []))
                 if not file.endswith(".cs"):
                     continue
                 with open(os.path.join(base, file), encoding="utf-8") as handle:
@@ -181,14 +222,15 @@ class Index:
 
 def topo_sort(packages, listed):
     by_name = {p.name: p for p in packages}
+    by_alias = {alias: p for p in packages for alias in p.aliases}
     deps = {}
     for package in packages:
         needs = []
         for service in package.manifest.get("needs", {}).get("services", []):
             target = service["package"]
-            if target not in by_name:
+            if target not in by_alias:
                 raise Refuse(package.name, f"needs `{service['face']}` from {target}, which the host does not plug")
-            needs.append(target)
+            needs.append(by_alias[target].name)
         deps[package.name] = needs
     order, done, visiting = [], set(), set()
 
@@ -311,7 +353,8 @@ def emit_installer(package, index, host, variant):
             call = factory_call(package, entry, index, inputs, provided, collects)
             registers.append(f"            builder.Register<{faces[0]}>(\n                resolver => {call},\n                {lifetime}){as_part};")
     summary = ", ".join(f"<c>{f.replace('<', '&lt;').replace('>', '&gt;')}</c>" for e in manifest.get("register", []) for f in e.get("faces", [e.get("open-generic", {}).get("face", "")]))
-    header = HEADER.format(variant=variant["name"], source=f" from {package.name}@{package.version} package.json `biome`")
+    label = f"{package.name}@{package.version}" if package.version else package.name
+    header = HEADER.format(variant=variant["name"], source=f" from {label} package.json `biome`")
     out = [header, "using System;", "using VContainer;", "using VContainer.Unity;", "",
            f"namespace Biome.{module}.Installers", "{",
            f"    /// <summary>The {module} module's registrations ({summary}) from its manifest; host inputs through the constructor.</summary>",
@@ -446,7 +489,48 @@ namespace Biome.App.Generated.Tests
 """
 
 
-def template_files(variant_dir, sub, header):
+def read_asmdef(folder):
+    """The one asmdef of a folder (name, references), or None."""
+    if not os.path.isdir(folder):
+        return None
+    found = sorted(f for f in os.listdir(folder) if f.endswith(".asmdef"))
+    if len(found) != 1:
+        return None
+    with open(os.path.join(folder, found[0]), encoding="utf-8") as handle:
+        data = json.load(handle)
+    return data["name"], list(data.get("references", []))
+
+
+def module_references(order, root, host):
+    """The App assemblies' references to the plugged modules, in installation order: per module its Runtime asmdef and
+    that asmdef's references, then its installers assembly (the asmdef in the host's installers folder, with its
+    references; `<Runtime>.Installers` when that folder has none yet). A host module is referenced the same way."""
+    refs = []
+    for package in order:
+        refs.append(package.runtime_assembly)
+        refs += package.runtime_references
+        folder = os.path.join(root, *host["installers"].replace("{Module}", package.module).split("/"))
+        installers = read_asmdef(folder)
+        if installers:
+            refs.append(installers[0])
+            refs += installers[1]
+        else:
+            refs.append(f"{package.runtime_assembly}.Installers")
+    return refs
+
+
+def with_references(text, extra):
+    """An asmdef template with the emitted references appended to its own (duplicates dropped, first kept)."""
+    data = json.loads(text)
+    merged = []
+    for ref in list(data.get("references", [])) + list(extra):
+        if ref not in merged:
+            merged.append(ref)
+    data["references"] = merged
+    return json.dumps(data, indent=4) + "\n"
+
+
+def template_files(variant_dir, sub, header, references=None):
     root = os.path.join(variant_dir, sub)
     out = {}
     if not os.path.isdir(root):
@@ -459,18 +543,19 @@ def template_files(variant_dir, sub, header):
                 text = handle.read()
             if file.endswith(".cs"):
                 text = header + text
+            elif file.endswith(".asmdef") and references is not None:
+                text = with_references(text, references)
             out[rel] = text
     return out
 
 
-def plan(root, host_path):
+def plan(root, host_path, packages_dir=None):
     with open(host_path, encoding="utf-8") as handle:
         host = json.load(handle)
     variant_dir = os.path.join(HERE, host["variant"])
     with open(os.path.join(variant_dir, "variant.json"), encoding="utf-8") as handle:
         variant = json.load(handle)
-    packages_dir = os.path.join(root, "Packages")
-    packages = [Package(packages_dir, name) for name in host["modules"]]
+    packages = [Package(resolve_module(root, name, packages_dir), name) for name in host["modules"]]
     for package in packages:
         check_capabilities(package, variant)
     order = topo_sort(packages, host["modules"])
@@ -482,12 +567,13 @@ def plan(root, host_path):
         header = HEADER.format(variant=variant["name"], source=f" from its {package.name} adapter template")
         for rel, text in template_files(variant_dir, f"modules/{package.name}", header).items():
             files[f"{folder}/{rel}"] = text
+    references = module_references(order, root, host)
     header = HEADER.format(variant=variant["name"], source=" from its App template")
-    for rel, text in template_files(variant_dir, "app", header).items():
+    for rel, text in template_files(variant_dir, "app", header, references).items():
         files[f"{host['app']}/{rel}"] = text
     files[f"{host['app']}/AppModules.cs"] = emit_app_modules(order, index, host, variant)
     files[f"{host['app-tests']}/AppRegistrationTests.cs"] = emit_registration_test(order, index, host, variant)
-    for rel, text in template_files(variant_dir, "app-tests", "").items():
+    for rel, text in template_files(variant_dir, "app-tests", "", references).items():
         files[f"{host['app-tests']}/{rel}"] = text
     return order, files
 
@@ -496,6 +582,7 @@ def main(argv):
     mode = "write"
     root = ROOT
     host_path = None
+    packages_dir = None
     args = list(argv)
     while args:
         arg = args.pop(0)
@@ -505,12 +592,14 @@ def main(argv):
             root = os.path.abspath(args.pop(0))
         elif arg == "--host":
             host_path = os.path.abspath(args.pop(0))
+        elif arg == "--packages-dir":
+            packages_dir = os.path.abspath(args.pop(0))
         else:
             print(f"di-gen: unknown argument {arg}", file=sys.stderr)
             return 2
     host_path = host_path or os.path.join(root, "Assets", "App", "di.json")
     try:
-        order, files = plan(root, host_path)
+        order, files = plan(root, host_path, packages_dir)
     except Refuse as refusal:
         print(f"DI-GEN REFUSE {refusal.package}: {refusal.reason}")
         return 2

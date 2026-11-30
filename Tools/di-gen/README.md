@@ -11,6 +11,9 @@ python3 Tools/di-gen/di-gen.py --plan     # the order and the paths, nothing wri
 python3 Tools/di-gen/test_di_gen.py       # the generator's own tests (the last one: this repository is up to date)
 ```
 
+Options: `--root DIR` (the host root; default this repository) · `--host FILE` (default `<root>/Assets/App/di.json`) ·
+`--packages-dir DIR` (read every package from `DIR/<name>/` and nowhere else).
+
 Last line `DI-GEN OK <n> files` (exit 0) · `DI-GEN STALE <k> files` (exit 1) · `DI-GEN REFUSE <package>: <reason>` (exit 2).
 
 ## Input — the host composition (`Assets/App/di.json`)
@@ -18,11 +21,21 @@ Last line `DI-GEN OK <n> files` (exit 0) · `DI-GEN STALE <k> files` (exit 1) ·
 | Key | Meaning |
 |---|---|
 | `variant` | the variant folder beside the script (`vcontainer`; Zenject and `none` when a real project comes) |
-| `modules` | the plugged packages; the host's order is the tie-break of the sort |
+| `modules` | the plugged modules; the host's order is the tie-break of the sort. A package by its name (`com.biome.configs`), a host module by its path relative to the host root (`Assets/Marauders/Modules/Input`) |
 | `installers` · `app` · `app-tests` | where the module installers (`{Module}` substituted), the App code and the registration test go |
 | `inputs` | a C# expression per host input type (`inputs.X` reads the App's `AppInputs`); an optional input may be `null` |
 | `overrides` | a face → a host type registered in place of an `overridable` default (the bus bridges of the notification ports) |
 | `profiles` | the App profile ids the registration test builds |
+
+## Where a module is read from
+
+- **A package** (`com.biome.<x>`): `<root>/Packages/<name>/` (embedded), else the one `<root>/Library/PackageCache/<name>@*/`
+  (a git or registry dependency, as a host such as Marauders consumes the packages; zero or several matches refuse by
+  name). `--packages-dir DIR` overrides both: `DIR/<name>/` only.
+- **A host module** (an entry with a `/`): `<root>/<path>/`, the module folder of the host's own module. It carries a
+  `package.json` there with the same `biome` section as a package (the one manifest form; `Tools/manifest-lint` checks
+  it by the same path) and its `Runtime/` asmdef names the module (`Biome.Input` → `Input`). A `needs.services`
+  `package` may name it by its path or by its `package.json` `name`.
 
 ## What it does
 
@@ -39,7 +52,11 @@ Last line `DI-GEN OK <n> files` (exit 0) · `DI-GEN STALE <k> files` (exit 1) ·
    one entry are one instance. Beside it the variant's adapter templates of that module (`modules/<package>/`). The
    inputs a template registers itself are the variant's `provides` (GameStates: `IStateScopeFactory`, the child scopes).
 5. **Emits** the App side: the variant's `app/` templates (the VContainer `AppProfileScope` implementing `IAppScope`,
-   `GameScope`, `AppStatesInstaller`, the assembly) and `AppModules` (the installers in order over `AppInputs`).
+   `GameScope`, `AppStatesInstaller`, the assembly) and `AppModules` (the installers in order over `AppInputs`). The
+   App asmdefs (`app/` and `app-tests/`) keep only their own references (App, container, test runner); the module
+   references are emitted, per plugged module in order: its `Runtime` asmdef and that asmdef's references, then the
+   asmdef in the host's installers folder with its references (`<Runtime>.Installers` while that folder has none) — so
+   a host module is referenced the same way as a package.
 6. **Emits** the registration test: for each profile it builds the profile's composition into a container and resolves
    every face of every module (one instance per entry, singletons stable), every open generic closed over a probe and
    every host input — the fact that the host met each module's contract, not the behaviour. The behaviour stays with the
