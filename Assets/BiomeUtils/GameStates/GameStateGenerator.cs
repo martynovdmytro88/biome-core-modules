@@ -31,7 +31,7 @@ namespace Biome.Utils.GameStates
         public static string DefaultStatesRoot => BiomeUtilsConfig.Current.StatesHome;
 
         /// <summary>
-        /// Generates the state skeleton: <c>&lt;StateId&gt;State</c> (an <c>IGameState</c> shell) and
+        /// Generates the state skeleton: <c>&lt;StateId&gt;State</c> (a <c>GameStateBase</c> shell) and
         /// <c>&lt;StateId&gt;StateInstaller</c> (a <c>StateInstallerBase</c> with no dependents) into
         /// <c>Assets/&lt;statesRoot&gt;/&lt;StateId&gt;/</c> in the <c>appNamespace</c> namespace (<c>biome-utils.json</c>).
         /// An existing folder is refused, nothing is overwritten. The state is not registered anywhere — a flow and a

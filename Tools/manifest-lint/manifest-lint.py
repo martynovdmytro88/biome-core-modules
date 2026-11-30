@@ -2,9 +2,14 @@
 """manifest-lint — checks the `biome` section of each package.json against the package's code.
 
 Usage:
-    python3 Tools/manifest-lint/manifest-lint.py [--packages DIR] [PACKAGE ...]
+    python3 Tools/manifest-lint/manifest-lint.py [--packages DIR] [--root DIR] [PACKAGE | HOST-MODULE-PATH ...]
 
 With no PACKAGE every `com.biome.*` folder under --packages (default: Packages/ beside Tools/) is checked.
+A host module is named by its path relative to the host root (--root, default: the parent of --packages; a --root
+alone sets --packages to <root>/Packages), e.g.
+`Assets/Marauders/Modules/Input`: its `package.json` sits in the module folder with the same `biome` section; the
+package-layout rules P3 · P4 do not apply to it. Another package is read from --packages, else from the one
+`<root>/Library/PackageCache/<name>@*`.
 Prints one `FAIL <package> <rule>: <problem>` line per finding and a last line
 `MANIFEST-LINT OK <n> packages` or `MANIFEST-LINT FAIL <k> findings`; exit 0 / 1 (2 on a usage error).
 
@@ -20,6 +25,7 @@ Rules (Tools/manifest-lint/README.md):
   P3 changelog    Documentation~/CHANGELOG.md exists and its top `## [x.y.z]` entry equals `version`
   P4 layout       Documentation~/README.md exists; no README.md, CHANGELOG.md or CHANGELOG/ at the package root
 """
+import glob
 import json
 import os
 import re
@@ -166,9 +172,31 @@ def read_json(path):
         return json.load(f)
 
 
-def lint_package(name, packages_dir, schema, cache):
-    root = os.path.join(packages_dir, name)
+def is_host_module(name):
+    """A host module is named by its path relative to the host root (`Assets/.../Modules/Input`)."""
+    return "/" in name
+
+
+def package_dir(packages_dir, package, host_root=None):
+    """The folder of a package: `<packages_dir>/<name>`, else the one `<host_root>/Library/PackageCache/<name>@*`."""
+    folder = os.path.join(packages_dir, package)
+    if os.path.isdir(folder):
+        return folder
+    if host_root:
+        hits = [h for h in glob.glob(os.path.join(host_root, "Library", "PackageCache", glob.escape(package) + "@*"))
+                if os.path.isfile(os.path.join(h, "package.json"))]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
+def lint_package(name, packages_dir, schema, cache, host_root=None):
+    host_root = host_root or os.path.dirname(os.path.abspath(packages_dir))
+    host_module = is_host_module(name)
+    root = os.path.join(host_root, *name.split("/")) if host_module else package_dir(packages_dir, name, host_root)
     findings = []
+    if root is None or not os.path.isfile(os.path.join(root, "package.json")):
+        return [f"FAIL {name} M1 schema: no package.json" + (" in the host module folder" if host_module else "")]
 
     def fail(rule, problem):
         findings.append(f"FAIL {name} {rule}: {problem}")
@@ -176,13 +204,13 @@ def lint_package(name, packages_dir, schema, cache):
     pkg = read_json(os.path.join(root, "package.json"))
     deps = pkg.get("dependencies", {})
 
-    def code_of(package):
+    def code_of(package, folder=None):
         if package not in cache:
-            cache[package] = Code(os.path.join(packages_dir, package))
+            cache[package] = Code(folder or package_dir(packages_dir, package, host_root))
         return cache[package]
 
-    code = code_of(name)
-    dep_codes = [code] + [code_of(d) for d in deps if d.startswith("com.biome.") and os.path.isdir(os.path.join(packages_dir, d))]
+    code = code_of(name, root)
+    dep_codes = [code] + [code_of(d) for d in deps if d.startswith("com.biome.") and package_dir(packages_dir, d, host_root)]
 
     # P1 / P2 — the asmdefs and the sources
     for dirpath, dirnames, filenames in os.walk(root):
@@ -204,22 +232,23 @@ def lint_package(name, packages_dir, schema, cache):
     if name != BUS_PACKAGE and BUS_PACKAGE in deps:
         fail("P2 no-bus", f"package.json depends on {BUS_PACKAGE}")
 
-    # P3 / P4 — Documentation~
-    for stale in ("README.md", "CHANGELOG.md", "CHANGELOG"):
-        if os.path.exists(os.path.join(root, stale)):
-            fail("P4 layout", f"{stale} at the package root; it belongs in Documentation~/")
-    if not os.path.isfile(os.path.join(root, "Documentation~", "README.md")):
-        fail("P4 layout", "Documentation~/README.md is missing")
-    changelog = os.path.join(root, "Documentation~", "CHANGELOG.md")
-    if not os.path.isfile(changelog):
-        fail("P3 changelog", "Documentation~/CHANGELOG.md is missing")
-    else:
-        with open(changelog, encoding="utf-8") as f:
-            top = CHANGELOG_ENTRY.search(f.read())
-        if not top:
-            fail("P3 changelog", "no `## [x.y.z] — YYYY-MM-DD` entry")
-        elif top.group(1) != pkg.get("version"):
-            fail("P3 changelog", f"top entry {top.group(1)} != package.json version {pkg.get('version')}")
+    # P3 / P4 — Documentation~ (the package layout; a host module is no package)
+    if not host_module:
+        for stale in ("README.md", "CHANGELOG.md", "CHANGELOG"):
+            if os.path.exists(os.path.join(root, stale)):
+                fail("P4 layout", f"{stale} at the package root; it belongs in Documentation~/")
+        if not os.path.isfile(os.path.join(root, "Documentation~", "README.md")):
+            fail("P4 layout", "Documentation~/README.md is missing")
+        changelog = os.path.join(root, "Documentation~", "CHANGELOG.md")
+        if not os.path.isfile(changelog):
+            fail("P3 changelog", "Documentation~/CHANGELOG.md is missing")
+        else:
+            with open(changelog, encoding="utf-8") as f:
+                top = CHANGELOG_ENTRY.search(f.read())
+            if not top:
+                fail("P3 changelog", "no `## [x.y.z] — YYYY-MM-DD` entry")
+            elif top.group(1) != pkg.get("version"):
+                fail("P3 changelog", f"top entry {top.group(1)} != package.json version {pkg.get('version')}")
 
     # M1 — the schema
     manifest = pkg.get("biome")
@@ -279,15 +308,16 @@ def lint_package(name, packages_dir, schema, cache):
         where = f"needs.services[{i}]"
         if svc["package"] not in deps:
             fail("M5 needs", f"{where}: {svc['package']} is not a dependency in package.json")
-        elif os.path.isdir(os.path.join(packages_dir, svc["package"])):
+        elif package_dir(packages_dir, svc["package"], host_root):
             need_type(svc["face"], where, (code_of(svc["package"]),), svc["package"])
 
     # M6 — contributes
     for i, c in enumerate(manifest["contributes"]):
         where = f"contributes[{i}]"
         need_type(c["entry"], where)
-        other = os.path.join(packages_dir, c["package"], "package.json")
-        if not os.path.isfile(other):
+        other_dir = package_dir(packages_dir, c["package"], host_root)
+        other = os.path.join(other_dir or "", "package.json")
+        if not other_dir or not os.path.isfile(other):
             fail("M6 contributes", f"{where}: package {c['package']} is not in {packages_dir}")
             continue
         other_manifest = read_json(other).get("biome", {})
@@ -298,25 +328,36 @@ def lint_package(name, packages_dir, schema, cache):
     return findings
 
 
+USAGE = "usage: manifest-lint.py [--packages DIR] [--root DIR] [PACKAGE | HOST-MODULE-PATH ...]"
+
+
 def main(argv):
     args = list(argv)
     packages_dir = os.path.join(os.path.dirname(os.path.dirname(HERE)), "Packages")
-    if "--packages" in args:
-        i = args.index("--packages")
-        if i + 1 >= len(args):
-            print("usage: manifest-lint.py [--packages DIR] [PACKAGE ...]")
-            return 2
-        packages_dir = args[i + 1]
-        del args[i:i + 2]
+    host_root = None
+    explicit_packages = "--packages" in args
+    for flag in ("--packages", "--root"):
+        if flag in args:
+            i = args.index(flag)
+            if i + 1 >= len(args):
+                print(USAGE)
+                return 2
+            if flag == "--packages":
+                packages_dir = args[i + 1]
+            else:
+                host_root = os.path.abspath(args[i + 1])
+            del args[i:i + 2]
+    if host_root and not explicit_packages:
+        packages_dir = os.path.join(host_root, "Packages")
     if any(a.startswith("-") for a in args):
-        print("usage: manifest-lint.py [--packages DIR] [PACKAGE ...]")
+        print(USAGE)
         return 2
     names = args or sorted(n for n in os.listdir(packages_dir) if n.startswith("com.biome.")
                            and os.path.isfile(os.path.join(packages_dir, n, "package.json")))
     schema = read_json(SCHEMA_PATH)
     cache, findings = {}, []
     for n in names:
-        findings.extend(lint_package(n, packages_dir, schema, cache))
+        findings.extend(lint_package(n, packages_dir, schema, cache, host_root))
     for line in findings:
         print(line)
     if findings:

@@ -133,6 +133,37 @@ class ManifestLintTests(unittest.TestCase):
         open(os.path.join(self.dir, name, "README.md"), "w").close()
         self.assertEqual(self.rules(name), ["P4"])
 
+    def test_host_module_by_path_passes_without_package_layout(self):
+        # A host module: package.json with the same `biome` section in its module folder, README at its root, no
+        # Documentation~; P3 · P4 are the package layout and do not apply.
+        self.make()
+        shutil.move(os.path.join(self.dir, "com.biome.foo"), os.path.join(self.dir, "Assets", "Modules", "Foo"))
+        folder = os.path.join(self.dir, "Assets", "Modules", "Foo")
+        shutil.rmtree(os.path.join(folder, "Documentation~"))
+        open(os.path.join(folder, "README.md"), "w").close()
+        packages = os.path.join(self.dir, "Packages")
+        os.makedirs(packages)
+        self.assertEqual(lint.lint_package("Assets/Modules/Foo", packages, self.schema, {}, self.dir), [])
+
+    def test_host_module_reads_a_dependency_from_the_package_cache(self):
+        self.make(name="com.biome.bar", code="namespace B { public interface IBar { } }",
+                  manifest=dict(GOOD_MANIFEST, register=[], inputs=[], collects=[], needs={"services": [], "capabilities": []}))
+        cache = os.path.join(self.dir, "Library", "PackageCache")
+        os.makedirs(cache)
+        shutil.move(os.path.join(self.dir, "com.biome.bar"), os.path.join(cache, "com.biome.bar@0123abcd"))
+        m = dict(GOOD_MANIFEST, needs={"services": [{"face": "IBar", "package": "com.biome.bar"}],
+                                       "capabilities": ["collection", "open-generic"]})
+        self.make(manifest=m, deps={"com.biome.bar": "1.0.0"})
+        shutil.move(os.path.join(self.dir, "com.biome.foo"), os.path.join(self.dir, "Assets", "Modules", "Foo"))
+        packages = os.path.join(self.dir, "Packages")
+        os.makedirs(packages)
+        self.assertEqual(lint.lint_package("Assets/Modules/Foo", packages, self.schema, {}, self.dir), [])
+        m2 = dict(m, needs={"services": [{"face": "IMissing", "package": "com.biome.bar"}], "capabilities": []})
+        with open(os.path.join(self.dir, "Assets", "Modules", "Foo", "package.json"), "w") as f:
+            json.dump({"name": "foo", "dependencies": {"com.biome.bar": "1.0.0"}, "biome": m2}, f)
+        found = lint.lint_package("Assets/Modules/Foo", packages, self.schema, {}, self.dir)
+        self.assertEqual(sorted({line.split(" ")[2] for line in found}), ["M2"], found)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1 if "-q" in sys.argv else 2)

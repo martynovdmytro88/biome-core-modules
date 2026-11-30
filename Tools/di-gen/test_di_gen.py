@@ -13,13 +13,13 @@ di_gen = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(di_gen)
 
 
-def package(root, name, module, manifest, sources):
-    folder = os.path.join(root, "Packages", name)
+def package(root, name, module, manifest, sources, folder=None, references=()):
+    folder = folder or os.path.join(root, "Packages", name)
     os.makedirs(os.path.join(folder, "Runtime"))
     with open(os.path.join(folder, "package.json"), "w") as handle:
         json.dump({"name": name, "version": "1.0.0", "biome": manifest}, handle)
     with open(os.path.join(folder, "Runtime", f"Biome.{module}.asmdef"), "w") as handle:
-        json.dump({"name": f"Biome.{module}"}, handle)
+        json.dump({"name": f"Biome.{module}", "references": list(references)}, handle)
     for file, text in sources.items():
         with open(os.path.join(folder, "Runtime", file), "w") as handle:
             handle.write(text)
@@ -133,6 +133,98 @@ def override_replaces_the_default(root):
     _, files = di_gen.plan(root, host(root, ["com.biome.a"], overrides={"IA": "Host.Bridge"}))
     text = files["Assets/App/Modules/A/Installers/AInstaller.cs"]
     assert "builder.Register<global::Host.Bridge>(Lifetime.Singleton).As<global::Biome.A.IA>();" in text, text
+
+
+HOST_MODULE = "Assets/Game/Modules/Input"
+
+
+def host_module(root):
+    """A host module: its own folder under Assets/ with the package.json `biome` section and a Runtime asmdef."""
+    package(root, "game.input", "Input", manifest(
+        register=[{"faces": ["IInput"], "impl": "InputService", "lifetime": "singleton"}],
+        services=[{"face": "IA", "package": "com.biome.a"}]),
+        {"Input.cs": "namespace Biome.Input { public interface IInput {} public class InputService : IInput {} }"},
+        folder=os.path.join(root, *HOST_MODULE.split("/")), references=["Biome.Input.Abstract", "Unity.InputSystem"])
+
+
+@case
+def host_module_by_path(root):
+    fixture(root)
+    host_module(root)
+    order, files = di_gen.plan(root, host(root, [HOST_MODULE, "com.biome.a"]))
+    assert [p.name for p in order] == ["com.biome.a", HOST_MODULE], [p.name for p in order]
+    text = files["Assets/App/Modules/Input/Installers/InputInstaller.cs"]
+    assert "builder.Register<global::Biome.Input.InputService>(Lifetime.Singleton).As<global::Biome.Input.IInput>();" in text, text
+    modules = files["Assets/App/Generated/AppModules.cs"]
+    assert f'"{HOST_MODULE}",' in modules and "global::Biome.Input.Installers.InputInstaller()" in modules, modules
+    tests = files["Assets/App/Generated/Tests/AppRegistrationTests.cs"]
+    assert "Face<global::Biome.Input.IInput>" in tests
+
+
+@case
+def host_module_without_package_json_refuses(root):
+    fixture(root)
+    os.makedirs(os.path.join(root, *HOST_MODULE.split("/")))
+    try:
+        di_gen.plan(root, host(root, ["com.biome.a", HOST_MODULE]))
+    except di_gen.Refuse as refusal:
+        assert refusal.package == HOST_MODULE and "package.json" in refusal.reason, refusal
+        return
+    raise AssertionError("no refusal")
+
+
+@case
+def package_cache_resolve(root):
+    fixture(root)
+    cache = os.path.join(root, "Library", "PackageCache")
+    os.makedirs(cache)
+    shutil.move(os.path.join(root, "Packages", "com.biome.a"), os.path.join(cache, "com.biome.a@0a1b2c3d4e5f"))
+    order, files = di_gen.plan(root, host(root, ["com.biome.b", "com.biome.a"], inputs={"BLimits": "default"}))
+    assert [p.name for p in order] == ["com.biome.a", "com.biome.b"]
+    assert order[0].dir == os.path.join(cache, "com.biome.a@0a1b2c3d4e5f"), order[0].dir
+    assert "Assets/App/Modules/A/Installers/AInstaller.cs" in files
+    # an embedded package wins over the cache
+    shutil.copytree(os.path.join(cache, "com.biome.a@0a1b2c3d4e5f"), os.path.join(root, "Packages", "com.biome.a"))
+    order, _ = di_gen.plan(root, host(root, ["com.biome.a"]))
+    assert order[0].dir == os.path.join(root, "Packages", "com.biome.a"), order[0].dir
+    # two cache entries of one name refuse by name
+    shutil.move(os.path.join(root, "Packages", "com.biome.a"), os.path.join(cache, "com.biome.a@ffff"))
+    try:
+        di_gen.plan(root, host(root, ["com.biome.a"]))
+    except di_gen.Refuse as refusal:
+        assert refusal.package == "com.biome.a" and "2 matches" in refusal.reason, refusal
+    else:
+        raise AssertionError("no refusal on two cache matches")
+    # --packages-dir reads every package from that folder only
+    explicit = os.path.join(root, "Elsewhere")
+    shutil.copytree(os.path.join(cache, "com.biome.a@ffff"), os.path.join(explicit, "com.biome.a"))
+    order, _ = di_gen.plan(root, host(root, ["com.biome.a"]), explicit)
+    assert order[0].dir == os.path.join(explicit, "com.biome.a"), order[0].dir
+    try:
+        di_gen.plan(root, host(root, ["com.biome.a", "com.biome.b"], inputs={"BLimits": "default"}), explicit)
+    except di_gen.Refuse as refusal:
+        assert refusal.package == "com.biome.b", refusal
+    else:
+        raise AssertionError("--packages-dir fell back past its folder")
+
+
+@case
+def emitted_asmdef_references(root):
+    fixture(root)
+    host_module(root)
+    installers = os.path.join(root, "Assets", "App", "Modules", "Input", "Installers")
+    os.makedirs(installers)
+    with open(os.path.join(installers, "Game.Input.Installers.asmdef"), "w") as handle:
+        json.dump({"name": "Game.Input.Installers", "references": ["Biome.Input", "Biome.Input.Config", "VContainer"]}, handle)
+    _, files = di_gen.plan(root, host(root, ["com.biome.a", HOST_MODULE]))
+    for path, own in (("Assets/App/Generated/Biome.App.Generated.asmdef", ["Biome.App", "VContainer", "UniTask"]),
+                      ("Assets/App/Generated/Tests/Biome.App.Generated.Tests.asmdef",
+                       ["Biome.App", "Biome.App.Generated", "VContainer", "UnityEngine.TestRunner", "UnityEditor.TestRunner"])):
+        refs = json.loads(files[path])["references"]
+        expected = own + ["Biome.A", "Biome.A.Installers", "Biome.Input", "Biome.Input.Abstract", "Unity.InputSystem",
+                          "Game.Input.Installers", "Biome.Input.Config"]
+        assert refs == expected, (path, refs)
+        assert not any(r.startswith("Biome.B") for r in refs), refs
 
 
 @case
