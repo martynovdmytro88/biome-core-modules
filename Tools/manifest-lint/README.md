@@ -6,8 +6,14 @@ against the schema and the package's code, and the package rules the manifest re
 ```bash
 python3 Tools/manifest-lint/manifest-lint.py                 # every package
 python3 Tools/manifest-lint/manifest-lint.py com.biome.configs
+python3 Tools/manifest-lint/manifest-lint.py --root ../host Assets/Marauders/Modules/Input   # a host module by path
 python3 Tools/manifest-lint/test_manifest_lint.py            # the lint's own tests
 ```
+
+A **host module** (a module of the host's own `Assets/`, not a package) is named by its path relative to the host root
+(`--root`, default the parent of `--packages`; a `--root` alone reads the packages from `<root>/Packages`). Its `package.json` sits in the module folder with the same `biome`
+section as a package; every rule applies except P3 · P4 (the package layout). Another package it depends on is read
+from `--packages`, else from the one `<root>/Library/PackageCache/<name>@*` (a git dependency).
 
 Last line `MANIFEST-LINT OK <n> packages` (exit 0) or `MANIFEST-LINT FAIL <k> findings` (exit 1), one
 `FAIL <package> <rule>: <problem>` line per finding before it.
