@@ -10,7 +10,7 @@ namespace Biome.EventBus.Fakes
     /// (un)subscribe during dispatch · dispose semantics) and records every published value per type. Fail-fast: the
     /// first listener exception propagates out of Publish. No tracing, no thread check. Not for the hot path.
     /// </summary>
-    public sealed class RecordingEventBus : IEventBus
+    public class RecordingEventBus : IEventBus
     {
         /// <summary>Deepest allowed Publish-from-a-listener nesting; the production default.</summary>
         public const int MaxDispatchDepth = 16;

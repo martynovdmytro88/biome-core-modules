@@ -22,5 +22,15 @@ namespace Biome.EventBus
         {
             return new EventBus(config ?? new EventBusConfig(), errorSink, trace);
         }
+
+        /// <summary>
+        /// Creates a synchronous base bus of channel <typeparamref name="TChannel"/>. Every call returns a new bus,
+        /// independent of every other one, also of an earlier bus of the same channel. The parameters and exceptions are
+        /// those of <see cref="Create"/>.
+        /// </summary>
+        public static IEventBus<TChannel> Create<TChannel>(EventBusConfig config = null, IEventErrorSink errorSink = null, IEventTrace trace = null)
+        {
+            return new EventBus<TChannel>(config ?? new EventBusConfig(), errorSink, trace);
+        }
     }
 }
