@@ -47,6 +47,24 @@ public sealed class LoggingEventBus : EventBus
 }
 ```
 
+## Tag-typed buses
+
+`IEventBus<TChannel>` (with `IEventPublisher<TChannel>` / `IEventSubscriber<TChannel>`) is a second bus a consumer asks
+for by type, for a stream of facts that must stay apart from the default bus. `TChannel` is a marker the host defines;
+the package knows no channel and no consumer of one. It is unrelated to `Channel<TData>()`, the per-payload channel
+inside one bus.
+
+- **Take it.** `EventBusFactory.Create<TChannel>()` for the base bus, `RecordingEventBus<TChannel>` in tests (`Abstract`
+  and `Fakes` are enough).
+- **The instance isolates, not the tag.** Two calls with the same `TChannel` give two buses that do not hear each other:
+  build one per scope and give that instance to both sides.
+- **Registration is the consumer's.** The manifest registers only the default bus. Register a tag-typed bus under its
+  three generic faces only: it is also an `IEventBus` / `IEventPublisher` / `IEventSubscriber`, so registering all its
+  interfaces competes with the default bus.
+- **Ownership.** As for the default bus: whoever creates it disposes it (the container, for a registered instance).
+- **Derivation.** A class derived from `EventBus` is no tag-typed bus; derive from `EventBus<TChannel>` to give a
+  channel own behaviour.
+
 ## Registration manifest
 
 The `biome` section of `package.json` is the machine-readable registration (schema and lint:
@@ -66,6 +84,8 @@ The `biome` section of `package.json` is the machine-readable registration (sche
 - `Tests/Editor/Base` (`Biome.EventBus.Editor.Tests.Base`) — `ProductionEventBusContractTests`: the same suite bound to
   the base bus, plus what only the base shows (dispose guard · isolation and the sink · tracing · thread guard ·
   minimal factory call · derivation · zero allocation on publish).
+- Both folders also bind the suite to the tag-typed buses (the fake in `Tests/Editor`, the base in `Tests/Editor/Base`),
+  and `Tests/Editor/Base` proves that buses share no delivery.
 - `Tests/Editor/Consumer` (`Biome.EventBus.Editor.Tests.Consumer`) — a consumer needs only `Abstract` and `Fakes`.
 
 A project proves its own implementation: reference `Biome.EventBus.Editor.Tests` from its test assembly, derive from

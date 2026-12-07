@@ -3,6 +3,14 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.4.0] — 2026-12-07
+
+### Added
+- Tag-typed buses, additive: `IEventPublisher<TChannel>` · `IEventSubscriber<TChannel>` · `IEventBus<TChannel>`,
+  `EventBus<TChannel>`, `EventBusFactory.Create<TChannel>` and the fake `RecordingEventBus<TChannel>`.
+### Changed
+- `RecordingEventBus` is no longer `sealed`. Behaviour is unchanged.
+
 ## [0.3.0] — 2026-11-29
 
 ### Changed
