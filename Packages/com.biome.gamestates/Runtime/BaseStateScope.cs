@@ -8,7 +8,7 @@ namespace Biome.GameStates
 {
     /// <summary>
     /// Everything one base state owns: its scope, assets context, scene and sub-state service. Disposing releases all
-    /// of them; the persistent Init one is never disposed.
+    /// of them; the persistent Init one is never disposed, only released by the machine's own disposal.
     /// </summary>
     internal sealed class BaseStateScope
     {
@@ -85,6 +85,20 @@ namespace Biome.GameStates
                 throw new InvalidOperationException("The Init scope is persistent and is never disposed.");
             }
 
+            Release();
+        }
+
+        /// <summary>
+        /// Releases the persistent Init scope; only the machine's own disposal calls it. The same release as
+        /// <see cref="Dispose"/>, idempotent.
+        /// </summary>
+        internal void ReleasePersistent()
+        {
+            Release();
+        }
+
+        private void Release()
+        {
             if (_disposed)
             {
                 return;

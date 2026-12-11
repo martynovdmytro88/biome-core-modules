@@ -64,6 +64,16 @@ entering state (`OnEnter`, `OnStateLoaded`), a transition, the scenario handler 
 `Pending == null`. A request made from a hook with `Forget` is queued and becomes pending only when its own switch
 starts, so code that needs "the state the game is in or is entering" reads `Current ?? Pending`.
 
+### Machine disposal
+
+`GameStateMachine` is `IDisposable`; `IGameStateMachine` is not. The owner that creates the machine (the host's container
+or composition root) disposes it at the end of the session, never a consumer of the interface. `Dispose()` disposes the
+current base state's scope first, then releases the persistent Init scope (its sub-states, scope and assets context); the
+Init scope is released even when the first step throws, and the first exception propagates. It is synchronous and runs no
+state exit callbacks (`OnStateExit`, `OnDestroy`): a state that must stop cleanly is switched away before the owner
+disposes. A second call does nothing. After disposal `SwitchAsync` throws `ObjectDisposedException` through the task;
+a switch in flight at that moment disposes the scope it opened and never records it as `Current`.
+
 ### The state lifecycle hooks — `GameStateBase`
 
 A state derives from `GameStateBase` and overrides the hooks it needs; each default completes at once. A state that

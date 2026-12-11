@@ -43,6 +43,7 @@ namespace Biome.GameStates
         private BaseStateScope _current;
         private Type _pending;
         private bool _initStarted;
+        private bool _disposed;
 
         /// <summary>Creates the machine.</summary>
         /// <param name="factory">Creates the scope of each base state.</param>
@@ -76,18 +77,50 @@ namespace Biome.GameStates
 
         private IStateScenarioHandler InitHandler => _initScope?.ScenarioHandler;
 
-        /// <summary>Disposes the current base state's scope, then the Init scope. Compile-only stub.</summary>
+        /// <summary>
+        /// Disposes the current base state's scope, then releases the persistent Init scope (even when the first step
+        /// throws; the first exception propagates). Synchronous: no state exit callback runs. A second call does
+        /// nothing. After it, <see cref="SwitchAsync{TState}"/> throws <see cref="ObjectDisposedException"/>; a switch in
+        /// flight disposes the scope it opened and never makes it current. The owner of the machine calls it.
+        /// </summary>
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            try
+            {
+                var current = _current;
+                _current = null;
+                if (current != null && !current.IsPersistent)
+                {
+                    current.Dispose();
+                }
+            }
+            finally
+            {
+                _initScope?.ReleasePersistent();
+            }
         }
 
         /// <inheritdoc />
         /// <exception cref="InvalidOperationException">
         /// Surfaces through the task: the Init state is requested twice, or before it any other state.
         /// </exception>
+        /// <exception cref="ObjectDisposedException">
+        /// Surfaces through the task: the machine is disposed, before the switch or while it runs.
+        /// </exception>
         public virtual UniTask SwitchAsync<TState>(CancellationToken ct)
             where TState : IGameState
         {
+            if (_disposed)
+            {
+                return UniTask.FromException(new ObjectDisposedException(GetType().Name));
+            }
+
             var target = typeof(TState);
             return _queue.EnqueueAsync(token => SwitchCoreAsync(target, token), ct);
         }
@@ -105,8 +138,17 @@ namespace Biome.GameStates
             }
         }
 
+        private void ThrowIfDisposed()
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(GetType().Name);
+            }
+        }
+
         private async UniTask RunSwitchAsync(Type target, CancellationToken ct)
         {
+            ThrowIfDisposed();
             var isInit = target == _descriptors.InitState;
             if (isInit && _initStarted)
             {
@@ -204,6 +246,7 @@ namespace Biome.GameStates
 
         private async UniTask EnterAsync(Type target, Type from, bool isInit, CancellationToken ct)
         {
+            ThrowIfDisposed();
             if (isInit)
             {
                 _initStarted = true;
@@ -262,6 +305,7 @@ namespace Biome.GameStates
                     return;
                 }
 
+                ThrowIfDisposed();
                 _current = scope;
                 _pending = null;
                 entered = true;

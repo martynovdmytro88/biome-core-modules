@@ -3,6 +3,15 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.4.1] — 2026-12-11
+
+### Fixed
+- `GameStateMachine` was never disposed: the active base state's scope and the persistent Init scope (sub-states,
+  scope, assets context) outlived the machine. `GameStateMachine` is now `IDisposable`; `Dispose()` disposes the
+  current base scope, then releases the Init scope (even when the first step throws; the first exception propagates),
+  runs no state exit callbacks, and is idempotent. `SwitchAsync` after disposal throws `ObjectDisposedException`; a switch
+  in flight disposes the scope it opened and never makes it `Current`. `IGameStateMachine` is unchanged.
+
 ## [0.4.0] — 2026-12-11
 
 ### Added
