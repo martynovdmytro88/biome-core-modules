@@ -115,6 +115,84 @@ namespace Biome.GameStates.Editor.Tests.Base
         });
 
         [UnityTest]
+        public IEnumerator Pending_WhileASwitchRuns_IsItsTargetAndCurrentIsNull() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            MenuState menu = h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            Type pendingAtSwitched = typeof(void);
+            h.Notifications.Switched += _ => pendingAtSwitched = h.Machine.Pending;
+            menu.EnterGate = new UniTaskCompletionSource();
+
+            UniTask running = h.Machine.SwitchAsync<MenuState>(default);
+
+            Assert.That(h.Machine.Pending, Is.EqualTo(typeof(MenuState)));
+            Assert.That(h.Machine.Current, Is.Null);
+            menu.EnterGate.TrySetResult();
+            await running;
+
+            Assert.That(pendingAtSwitched, Is.Null, "the switch is notified with the state recorded as Current");
+            Assert.That(h.Machine.Pending, Is.Null);
+            Assert.That(h.Machine.Current, Is.EqualTo(typeof(MenuState)));
+        });
+
+        [UnityTest]
+        public IEnumerator Pending_WithAQueuedSwitch_NamesTheRunningOneThenTheNext() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            MenuState menu = h.AddBase(new MenuState(h.Journal));
+            GameplayState gameplay = h.AddBase(new GameplayState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            menu.EnterGate = new UniTaskCompletionSource();
+            gameplay.EnterGate = new UniTaskCompletionSource();
+
+            UniTask first = h.Machine.SwitchAsync<MenuState>(default);
+            UniTask second = h.Machine.SwitchAsync<GameplayState>(default);
+
+            Assert.That(h.Machine.Pending, Is.EqualTo(typeof(MenuState)), "a queued request is not pending yet");
+            menu.EnterGate.TrySetResult();
+            Assert.That(h.Machine.Pending, Is.EqualTo(typeof(GameplayState)));
+            Assert.That(h.Machine.Current, Is.Null);
+            gameplay.EnterGate.TrySetResult();
+            await first;
+            await second;
+
+            Assert.That(h.Machine.Pending, Is.Null);
+        });
+
+        [UnityTest]
+        public IEnumerator Pending_EntryFails_IsTheTargetForTheHandlerAndNullAfter() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            MenuState menu = h.AddBase(new MenuState(h.Journal));
+            menu.EnterFailure = new InvalidOperationException("boom");
+            await h.Machine.SwitchAsync<InitState>(default);
+            Type pendingAtFailed = typeof(void);
+            h.Notifications.Failed += _ => pendingAtFailed = h.Machine.Pending;
+
+            await h.Machine.SwitchAsync<MenuState>(default);
+
+            Assert.That(pendingAtFailed, Is.EqualTo(typeof(MenuState)));
+            Assert.That(h.Machine.Pending, Is.Null);
+            Assert.That(h.Machine.Current, Is.Null);
+        });
+
+        [UnityTest]
+        public IEnumerator Pending_RefusedRequest_IsNullAfter() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            h.AddBase(new MenuState(h.Journal));
+
+            await Harness.AssertThrowsAsync<InvalidOperationException>(() => h.Machine.SwitchAsync<MenuState>(default));
+
+            Assert.That(h.Machine.Pending, Is.Null);
+        });
+
+        [UnityTest]
         public IEnumerator Switch_BetweenBaseStates_NeverOverlapsTheirScopes() => UniTask.ToCoroutine(async () =>
         {
             var h = new Harness();

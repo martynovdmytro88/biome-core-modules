@@ -282,6 +282,8 @@ namespace Biome.GameStates.Tests.Host
         {
             public Type Current => null;
 
+            public Type Pending => null;
+
             public UniTask SwitchAsync<TState>(CancellationToken ct)
                 where TState : IGameState
             {

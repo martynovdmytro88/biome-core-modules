@@ -12,7 +12,8 @@ namespace Biome.GameStates
     /// The orchestrator of the base level: one child scope per base state under the persistent Init scope, never two at
     /// once. A switch runs the exit of the current state, the applicable transitions, then the entry of the next.
     /// A phase failure is routed (log, the handler of the Init scope, the state's own <c>OnStateError</c>, the
-    /// notifications port) and ends the switch with no current state; a scenario handler must not await a machine switch
+    /// notifications port) and ends the switch with no current state; <see cref="Pending"/> names the state being
+    /// entered for the whole switch, the failure route included; a scenario handler must not await a machine switch
     /// (start it with Forget instead), the queue is busy until the handler returns. Main thread only.
     /// <para>
     /// The phases of a base state: enter — Init (the scope opens and the state resolves; then
@@ -25,7 +26,7 @@ namespace Biome.GameStates
     /// logged only.
     /// </para>
     /// A project takes it as is (through <see cref="GameStatesFactory"/>), derives from it and overrides
-    /// <see cref="SwitchAsync{TState}"/> · <see cref="Current"/> · <see cref="ResolveScene"/> (call the base to keep the
+    /// <see cref="SwitchAsync{TState}"/> · <see cref="Current"/> · <see cref="Pending"/> · <see cref="ResolveScene"/> (call the base to keep the
     /// queue and the phases), or registers its own <see cref="IGameStateMachine"/>.
     /// </summary>
     public class GameStateMachine : IGameStateMachine
@@ -40,6 +41,7 @@ namespace Biome.GameStates
         private readonly StateSwitchQueue _queue = new StateSwitchQueue();
         private BaseStateScope _initScope;
         private BaseStateScope _current;
+        private Type _pending;
         private bool _initStarted;
 
         /// <summary>Creates the machine.</summary>
@@ -69,6 +71,9 @@ namespace Biome.GameStates
         /// <inheritdoc />
         public virtual Type Current => _current?.State;
 
+        /// <inheritdoc />
+        public virtual Type Pending => _pending;
+
         private IStateScenarioHandler InitHandler => _initScope?.ScenarioHandler;
 
         /// <inheritdoc />
@@ -83,6 +88,19 @@ namespace Biome.GameStates
         }
 
         private async UniTask SwitchCoreAsync(Type target, CancellationToken ct)
+        {
+            _pending = target;
+            try
+            {
+                await RunSwitchAsync(target, ct);
+            }
+            finally
+            {
+                _pending = null;
+            }
+        }
+
+        private async UniTask RunSwitchAsync(Type target, CancellationToken ct)
         {
             var isInit = target == _descriptors.InitState;
             if (isInit && _initStarted)
@@ -240,6 +258,7 @@ namespace Biome.GameStates
                 }
 
                 _current = scope;
+                _pending = null;
                 entered = true;
                 _logger.BaseSwitched(from, target);
                 _notifications.StateSwitched(from, target, StateLevel.Base);

@@ -24,6 +24,10 @@ namespace Biome.GameStates.Fakes
         public Type Current { get; private set; }
 
         /// <inheritdoc />
+        /// <remarks>Always null: a switch of this machine completes at once.</remarks>
+        public Type Pending => null;
+
+        /// <inheritdoc />
         public UniTask SwitchAsync<TState>(CancellationToken ct)
             where TState : IGameState
         {
