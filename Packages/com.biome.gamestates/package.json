@@ -1,6 +1,6 @@
 {
   "name": "com.biome.gamestates",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "displayName": "Biome GameStates",
   "description": "The GameStates module: the state, machine, sub-state, transition and scenario contract, the GameStateBase lifecycle hooks, the derivable base machine over a scope seam with its notifications port, the flow config, the payloads, the state generator with its templates and the fakes.",
   "unity": "6000.6",

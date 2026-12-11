@@ -301,6 +301,129 @@ namespace Biome.GameStates.Editor.Tests.Base
             Assert.That(h.Factory.ScopeOf<GameplayState>().Disposed, Is.False);
         });
 
+        [UnityTest]
+        public IEnumerator Dispose_InABaseState_DisposesTheCurrentScopeThenTheInitScope() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            await h.Machine.SwitchAsync<MenuState>(default);
+
+            h.Machine.Dispose();
+
+            Assert.That(h.Factory.DisposeOrder, Is.EqualTo(new[] { typeof(MenuState), typeof(InitState) }));
+        });
+
+        [UnityTest]
+        public IEnumerator Dispose_CalledTwice_IsANoOp() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            await h.Machine.SwitchAsync<MenuState>(default);
+            h.Machine.Dispose();
+
+            Assert.DoesNotThrow(() => h.Machine.Dispose());
+
+            Assert.That(h.Factory.DisposeOrder, Is.EqualTo(new[] { typeof(MenuState), typeof(InitState) }));
+            Assert.That(h.Factory.ScopeOf<MenuState>().DisposeCount, Is.EqualTo(1));
+            Assert.That(h.Factory.ScopeOf<InitState>().DisposeCount, Is.EqualTo(1));
+        });
+
+        [UnityTest]
+        public IEnumerator SwitchAsync_AfterDispose_ThrowsObjectDisposedException() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            h.Machine.Dispose();
+
+            await Harness.AssertThrowsAsync<ObjectDisposedException>(() => h.Machine.SwitchAsync<MenuState>(default));
+        });
+
+        [UnityTest]
+        public IEnumerator Dispose_WhileASwitchIsInFlight_DisposesTheScopeItOpenedAndNeverMakesItCurrent() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            MenuState menu = h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            menu.EnterGate = new UniTaskCompletionSource();
+            UniTask running = h.Machine.SwitchAsync<MenuState>(default);
+
+            h.Machine.Dispose();
+            menu.EnterGate.TrySetResult();
+            try
+            {
+                await running;
+            }
+            catch (ObjectDisposedException)
+            {
+                // The switch may surface the disposal; the scope it opened must be released either way.
+            }
+
+            Assert.That(h.Factory.ScopeOf<MenuState>().Disposed, Is.True);
+            Assert.That(h.Machine.Current, Is.Null);
+        });
+
+        [UnityTest]
+        public IEnumerator Dispose_WhenTheCurrentScopeThrows_StillReleasesTheInitScopeAndPropagatesTheFirstException() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            await h.Machine.SwitchAsync<MenuState>(default);
+            var failure = new InvalidOperationException("scope failed");
+            h.Factory.ScopeOf<MenuState>().DisposeFailure = failure;
+            Exception thrown = null;
+
+            try
+            {
+                h.Machine.Dispose();
+            }
+            catch (Exception exception)
+            {
+                thrown = exception;
+            }
+
+            Assert.That(thrown, Is.SameAs(failure));
+            Assert.That(h.Factory.ScopeOf<InitState>().Disposed, Is.True);
+        });
+
+        [UnityTest]
+        public IEnumerator Dispose_WhenTheCurrentScopeIsPersistent_ReleasesItOnceWithoutThrowing() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            h.AddInit(new InitState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            Assert.That(h.Machine.Current, Is.EqualTo(typeof(InitState)));
+
+            Assert.DoesNotThrow(() => h.Machine.Dispose());
+
+            Assert.That(h.Factory.ScopeOf<InitState>().DisposeCount, Is.EqualTo(1));
+        });
+
+        [UnityTest]
+        public IEnumerator Dispose_InABaseState_RunsNoStateExitCallback() => UniTask.ToCoroutine(async () =>
+        {
+            var h = new Harness();
+            InitState init = h.AddInit(new InitState(h.Journal));
+            MenuState menu = h.AddBase(new MenuState(h.Journal));
+            await h.Machine.SwitchAsync<InitState>(default);
+            await h.Machine.SwitchAsync<MenuState>(default);
+            h.Journal.Clear();
+
+            h.Machine.Dispose();
+
+            Assert.That(menu.ExitCount, Is.EqualTo(0));
+            Assert.That(init.ExitCount, Is.EqualTo(1), "only the exit of the switch to Menu");
+            Assert.That(h.Journal, Is.Empty);
+        });
+
         internal sealed class InitState : FakeGameState
         {
             public InitState(IList<string> journal)
@@ -524,11 +647,13 @@ namespace Biome.GameStates.Editor.Tests.Base
         internal sealed class TestScope : IStateScope
         {
             private readonly ScopeSetup _setup;
+            private readonly IList<Type> _disposeOrder;
 
-            public TestScope(Type state, ScopeSetup setup, bool isInit, IAssetsContext assets, ISubStateService subStates)
+            public TestScope(Type state, ScopeSetup setup, bool isInit, IAssetsContext assets, ISubStateService subStates, IList<Type> disposeOrder = null)
             {
                 State = state;
                 _setup = setup;
+                _disposeOrder = disposeOrder;
                 IsInit = isInit;
                 Assets = assets;
                 SubStates = subStates;
@@ -539,6 +664,11 @@ namespace Biome.GameStates.Editor.Tests.Base
             public bool IsInit { get; }
 
             public bool Disposed { get; private set; }
+
+            public int DisposeCount { get; private set; }
+
+            /// <summary>When set, <see cref="Dispose"/> records the disposal, then throws it.</summary>
+            public Exception DisposeFailure { get; set; }
 
             public IAssetsContext Assets { get; }
 
@@ -561,6 +691,12 @@ namespace Biome.GameStates.Editor.Tests.Base
             public void Dispose()
             {
                 Disposed = true;
+                DisposeCount++;
+                _disposeOrder?.Add(State);
+                if (DisposeFailure != null)
+                {
+                    throw DisposeFailure;
+                }
             }
         }
 
@@ -581,6 +717,9 @@ namespace Biome.GameStates.Editor.Tests.Base
 
             public int MaxLiveChildScopes { get; private set; }
 
+            /// <summary>The states of the scopes in the order their <c>Dispose</c> ran.</summary>
+            public List<Type> DisposeOrder { get; } = new List<Type>();
+
             public ScopeSetup SetupOf(Type state)
             {
                 if (!_setups.TryGetValue(state, out ScopeSetup setup))
@@ -599,14 +738,14 @@ namespace Biome.GameStates.Editor.Tests.Base
 
             public IStateScope CreateInitScope(IAssetsContext assets, ISubStateService subStates)
             {
-                var scope = new TestScope(InitType, SetupOf(InitType), true, assets, subStates);
+                var scope = new TestScope(InitType, SetupOf(InitType), true, assets, subStates, DisposeOrder);
                 _scopes.Add(scope);
                 return scope;
             }
 
             public IStateScope CreateChildScope(Type baseState, IAssetsContext assets, ISubStateService subStates)
             {
-                var scope = new TestScope(baseState, SetupOf(baseState), false, assets, subStates);
+                var scope = new TestScope(baseState, SetupOf(baseState), false, assets, subStates, DisposeOrder);
                 _scopes.Add(scope);
                 MaxLiveChildScopes = Math.Max(MaxLiveChildScopes, _scopes.Count(s => !s.IsInit && !s.Disposed));
                 return scope;
