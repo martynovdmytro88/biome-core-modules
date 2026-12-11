@@ -29,7 +29,7 @@ namespace Biome.GameStates
     /// <see cref="SwitchAsync{TState}"/> · <see cref="Current"/> · <see cref="Pending"/> · <see cref="ResolveScene"/> (call the base to keep the
     /// queue and the phases), or registers its own <see cref="IGameStateMachine"/>.
     /// </summary>
-    public class GameStateMachine : IGameStateMachine
+    public class GameStateMachine : IGameStateMachine, IDisposable
     {
         private readonly IStateScopeFactory _factory;
         private readonly IBaseStateDescriptorProvider _descriptors;
@@ -75,6 +75,11 @@ namespace Biome.GameStates
         public virtual Type Pending => _pending;
 
         private IStateScenarioHandler InitHandler => _initScope?.ScenarioHandler;
+
+        /// <summary>Disposes the current base state's scope, then the Init scope. Compile-only stub.</summary>
+        public void Dispose()
+        {
+        }
 
         /// <inheritdoc />
         /// <exception cref="InvalidOperationException">
