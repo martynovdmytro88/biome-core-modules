@@ -34,8 +34,8 @@ The package references no DI container and no event bus.
 
 ## The base implementation — take, derive or replace
 
-`GameStateMachine` is public and derivable: `SwitchAsync`, `Current` and `ResolveScene` (the scene a base state loads)
-are `virtual`; call the base to keep the queue and the phases. It owns one child scope per base state under the
+`GameStateMachine` is public and derivable: `SwitchAsync`, `Current`, `Pending` and `ResolveScene` (the scene a base
+state loads) are `virtual`; call the base to keep the queue and the phases. It owns one child scope per base state under the
 persistent Init scope, never two at once, created through `IStateScopeFactory` (the host's container makes the scopes;
 the machine never sees it). `GameStatesFactory.CreateMachine(scopes, descriptors, assets, notifications, logSink,
 transitions)` is the default creation point: the states' assets contexts are children of `IAssetsService.GlobalContext`,
@@ -53,6 +53,16 @@ public sealed class TracingStateMachine : GameStateMachine
         target == typeof(LobbyState) ? new AssetKey("scenes/lobby-lite") : base.ResolveScene(target, isInit);
 }
 ```
+
+### `Current` and `Pending` during a switch
+
+`Current` is the base state that is entered and loaded; it is `null` from the start of the exit of the old state until
+the new state's `OnStateLoaded` returns. `Pending` covers that gap: it is the state the running switch enters, set when
+the switch starts and cleared when the state is recorded as `Current` or the switch ends without it. A hook of the
+entering state (`OnEnter`, `OnStateLoaded`), a transition, the scenario handler and `StateFailed` read
+`Current == null`, `Pending == <the entering state>`; `StateSwitched` reads `Current == <the state>`,
+`Pending == null`. A request made from a hook with `Forget` is queued and becomes pending only when its own switch
+starts, so code that needs "the state the game is in or is entering" reads `Current ?? Pending`.
 
 ### The state lifecycle hooks — `GameStateBase`
 
@@ -120,8 +130,8 @@ The `biome` section of `package.json` is the machine-readable registration (sche
 
 - `Tests/Editor` (`Biome.GameStates.Editor.Tests`) — the abstract suites `GameStateMachineContractTests` (run here on
   `MockGameStateMachine`) and `SubStateServiceContractTests` (on a test-local double), the abstraction-shape tests and
-  the test-local states `TestStateA/B/C`. The mock only records requests, so here the suites cover the current state and
-  the request order only.
+  the test-local states `TestStateA/B/C`. The mock only records requests, so here the suites cover the current state, the
+  pending state at rest and the request order only.
 - `Tests/Editor/Base` (`Biome.GameStates.Editor.Tests.Base`) — the same suites bound to the base machine and the
   sub-state service over fake scopes, the fake asset backend and a recording port, plus what only the base shows:
   queueing, scopes, scenes, transitions, failure routing, the flow config and `GameStateLifecycleHookTests` (the hook

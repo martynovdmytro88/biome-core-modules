@@ -3,6 +3,19 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.4.0] — 2026-12-11
+
+### Added
+- `IGameStateMachine.Pending`: the base state the running switch enters, `null` when no switch runs. The base machine
+  sets it when the switch starts (before the exit of the current state) and clears it when the state is recorded as
+  `Current`, or when the switch ends without it (a refused request, a failed phase, a cancellation); the scenario
+  handler, `OnStateError` and the port's `StateFailed` still see it, `StateSwitched` sees `null`. A queued request is
+  not pending until its switch starts. `Current` keeps its meaning (entered and loaded; `null` during a switch).
+  `GameStateMachine.Pending` is `virtual`; `MockGameStateMachine.Pending` is always `null`.
+
+### Changed
+- A host's own implementation of `IGameStateMachine` (a replacement machine, a test stub) must add `Pending`.
+
 ## [0.3.0] — 2026-11-29
 
 ### Added

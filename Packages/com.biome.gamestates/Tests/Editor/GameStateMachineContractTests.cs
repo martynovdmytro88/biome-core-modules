@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 namespace Biome.GameStates.Editor.Tests
 {
     /// <summary>
-    /// The contract of <see cref="IGameStateMachine"/> as a consumer sees it: the current state and the order of queued
+    /// The contract of <see cref="IGameStateMachine"/> as a consumer sees it: the current state, the pending state at rest and the order of queued
     /// switches. Every test starts from <see cref="TestStateA"/> and moves on to <see cref="TestStateB"/>, then
     /// <see cref="TestStateC"/>, so a host whose machine needs an Init state first maps A to it.
     /// </summary>
@@ -24,6 +24,21 @@ namespace Biome.GameStates.Editor.Tests
         {
             Assert.That(_machine.Current, Is.Null);
         }
+
+        [Test]
+        public void Pending_BeforeTheFirstSwitch_IsNull()
+        {
+            Assert.That(_machine.Pending, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator Pending_AfterACompletedSwitch_IsNull() => UniTask.ToCoroutine(async () =>
+        {
+            await _machine.SwitchAsync<TestStateA>(CancellationToken.None);
+            await _machine.SwitchAsync<TestStateB>(CancellationToken.None);
+
+            Assert.That(_machine.Pending, Is.Null);
+        });
 
         [UnityTest]
         public IEnumerator SwitchAsync_FirstState_BecomesCurrent() => UniTask.ToCoroutine(async () =>
