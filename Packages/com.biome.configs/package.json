@@ -1,6 +1,6 @@
 {
   "name": "com.biome.configs",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "displayName": "Biome Configs",
   "description": "The Configs module: the configs service, reader, provider, environment and loader interfaces, the derivable base service, provider the Resources and Addressables source readers behind a kind dispatcher, the service and reader factories, and the fakes. The environment config lives in the host.",
   "unity": "6000.6",
