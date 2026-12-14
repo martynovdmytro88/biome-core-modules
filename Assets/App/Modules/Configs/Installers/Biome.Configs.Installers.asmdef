@@ -4,6 +4,7 @@
     "references": [
         "Biome.Configs",
         "Biome.Configs.Abstract",
+        "Biome.Configs.Addressables",
         "Biome.Configs.Config",
         "Biome.Configs.Data",
         "VContainer"
