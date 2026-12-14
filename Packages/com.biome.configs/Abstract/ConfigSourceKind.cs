@@ -5,5 +5,8 @@ namespace Biome.Configs.Abstract
     {
         /// <summary>A file under a <c>Resources/</c> folder; the path has no extension.</summary>
         Resources = 0,
+
+        /// <summary>An addressable asset; the path is its address.</summary>
+        Addressables = 1,
     }
 }

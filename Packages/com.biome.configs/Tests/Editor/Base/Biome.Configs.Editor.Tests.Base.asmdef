@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Biome.Configs.Editor.Tests",
+        "Biome.Configs.Tests",
         "Biome.Configs",
         "Biome.Configs.Abstract",
         "Biome.Configs.Data",
