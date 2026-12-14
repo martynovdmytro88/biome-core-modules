@@ -6,7 +6,7 @@ using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 
-namespace Biome.Configs.Editor.Tests
+namespace Biome.Configs.Tests
 {
     /// <summary>
     /// The source-reader contract written once over <see cref="IConfigSourceReader"/>: an asset that exists is returned
@@ -33,7 +33,7 @@ namespace Biome.Configs.Editor.Tests
         [UnityTest]
         public IEnumerator ReadAsync_MissingSource_Throws() => UniTask.ToCoroutine(async () =>
         {
-            await ConfigsTestAsync.CatchAsync<InvalidOperationException>(
+            await ConfigsRuntimeTestAsync.CatchAsync<InvalidOperationException>(
                 async () => await CreateReader().ReadAsync<TAsset>(MissingSource, CancellationToken.None));
         });
 
@@ -44,7 +44,7 @@ namespace Biome.Configs.Editor.Tests
             {
                 cts.Cancel();
 
-                await ConfigsTestAsync.CatchAsync<OperationCanceledException>(
+                await ConfigsRuntimeTestAsync.CatchAsync<OperationCanceledException>(
                     async () => await CreateReader().ReadAsync<TAsset>(ExistingSource, cts.Token));
             }
         });

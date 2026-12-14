@@ -1,19 +1,20 @@
 {
   "name": "com.biome.configs",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Biome Configs",
-  "description": "The Configs module: the configs service, reader, provider, environment and loader interfaces, the derivable base service, provider and Resources source reader with the service factory, and the fakes. The environment config lives in the host.",
+  "description": "The Configs module: the configs service, reader, provider, environment and loader interfaces, the derivable base service, provider the Resources and Addressables source readers behind a kind dispatcher, the service and reader factories, and the fakes. The environment config lives in the host.",
   "unity": "6000.6",
   "unityRelease": "11f1",
   "dependencies": {
-    "com.cysharp.unitask": "2.5.11"
+    "com.cysharp.unitask": "2.5.11",
+    "com.unity.addressables": "4.2.0"
   },
   "biome": {
     "manifest-version": 1,
     "register": [
       {
         "faces": ["IConfigSourceReader"],
-        "impl": "ResourcesConfigSource",
+        "factory": "ConfigSourceReaders.Create",
         "lifetime": "singleton",
         "overridable": true
       },

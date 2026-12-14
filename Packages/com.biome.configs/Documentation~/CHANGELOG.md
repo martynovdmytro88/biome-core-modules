@@ -3,6 +3,22 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.3.0] — 2026-12-14
+
+### Added
+- `ConfigSourceKind.Addressables` (value 1; `Resources` stays 0).
+- `Addressables/` (`Biome.Configs.Addressables`): `AddressablesConfigSource`, the reader by address, and
+  `ConfigSourceReaders.Create()`, which builds the dispatcher over both kinds.
+- `ConfigSourceReader` in `Runtime/`: the dispatcher that reads each source through the reader of its kind.
+- `Tests/Runtime` (`Biome.Configs.Tests`) and `Tests/Runtime/Base`: the Addressables reader contract in PlayMode, with
+  an Editor-only prebuild step for its temporary group.
+- Dependency `com.unity.addressables` 4.2.0.
+### Changed
+- The registration manifest builds `IConfigSourceReader` with `ConfigSourceReaders.Create` instead of
+  `ResourcesConfigSource`.
+- `ConfigSourceReaderContractTests<TAsset>` moved from `Biome.Configs.Editor.Tests` to `Biome.Configs.Tests`: a suite
+  derived from it references that assembly and namespace.
+
 ## [0.2.0] — 2026-11-29
 
 ### Added
