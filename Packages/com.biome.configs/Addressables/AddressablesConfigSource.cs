@@ -43,7 +43,7 @@ namespace Biome.Configs.Addressables
             bool kept = false;
             try
             {
-                Object loaded = await handle.ToUniTask(cancellationToken: ct);
+                Object loaded = await WaitAsync(handle, ct);
                 ThrowIfDisposed();
                 if (loaded is T asset)
                 {
@@ -101,7 +101,7 @@ namespace Biome.Configs.Addressables
                 UnityAddressables.LoadResourceLocationsAsync(address, typeof(Object));
             try
             {
-                IList<IResourceLocation> locations = await handle.ToUniTask(cancellationToken: ct);
+                IList<IResourceLocation> locations = await WaitAsync(handle, ct);
                 if (locations.Count > 0)
                 {
                     return locations[0];
@@ -117,6 +117,41 @@ namespace Biome.Configs.Addressables
                 }
             }
         }
+
+        private static UniTask<TResult> WaitAsync<TResult>(AsyncOperationHandle<TResult> handle, CancellationToken ct)
+        {
+#if UNITY_EDITOR
+            if (!UnityEngine.Application.isPlaying)
+            {
+                return WaitInEditModeAsync(handle, ct);
+            }
+#endif
+            return handle.ToUniTask(cancellationToken: ct);
+        }
+
+#if UNITY_EDITOR
+        // Addressables completes an operation from the update hook of its scene object, which outside Play Mode runs
+        // only on a player-loop update and stops for good once a Play Mode entry has destroyed the object. One frame
+        // is given to the hook, with the token honoured; then the operation is completed synchronously.
+        private static async UniTask<TResult> WaitInEditModeAsync<TResult>(AsyncOperationHandle<TResult> handle,
+            CancellationToken ct)
+        {
+            if (!handle.IsDone)
+            {
+                UnityEditor.EditorApplication.QueuePlayerLoopUpdate();
+                await UniTask.Yield(PlayerLoopTiming.Update, ct);
+            }
+
+            ct.ThrowIfCancellationRequested();
+            handle.WaitForCompletion();
+            if (handle.Status != AsyncOperationStatus.Succeeded)
+            {
+                throw handle.OperationException ?? new InvalidOperationException("The Addressables operation failed.");
+            }
+
+            return handle.Result;
+        }
+#endif
 
         private void ThrowIfDisposed()
         {

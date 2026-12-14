@@ -3,6 +3,18 @@
 Flat, by hand, newest on top: `## [x.y.z] — YYYY-MM-DD` with the groups Added · Changed · Fixed · Removed. Entries
 are never rewritten; a correction is a new entry. The entries before 0.2.0 follow, in the earlier format, as written.
 
+## [0.3.1] — 2026-12-14
+
+### Fixed
+- `AddressablesConfigSource.ReadAsync` completes outside Play Mode. Addressables completes an operation only from the
+  update hook of its scene object, which in Edit Mode runs only on a player-loop update and stops for good once a
+  Play Mode entry has destroyed it, so the read hung (EditMode suites timed out). In the Editor outside Play Mode the
+  reader now gives the hook one frame, with the token honoured, then completes the operation synchronously; Play
+  Mode and builds keep awaiting the handle.
+### Added
+- `Tests/Editor/Base`: `AddressablesConfigSourceEditModeTests`, the reader in Edit Mode over the PlayMode fixture's
+  prebuild step; `Biome.Configs.Editor.Tests.Base` references `Biome.Configs.Addressables` and `Biome.Configs.Tests.Base`.
+
 ## [0.3.0] — 2026-12-14
 
 ### Added

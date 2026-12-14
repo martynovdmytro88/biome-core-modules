@@ -10,6 +10,8 @@
         "Biome.Configs.Abstract",
         "Biome.Configs.Data",
         "Biome.Configs.Fakes",
+        "Biome.Configs.Addressables",
+        "Biome.Configs.Tests.Base",
         "UniTask"
     ],
     "includePlatforms": [
