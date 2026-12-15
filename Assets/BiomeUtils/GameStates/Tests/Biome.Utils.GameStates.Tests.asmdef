@@ -5,6 +5,7 @@
         "Biome.Utils.GameStates",
         "Biome.Utils.Commands",
         "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
         "UnityEngine.TestRunner"
     ],
     "includePlatforms": [

@@ -3,6 +3,7 @@
     "rootNamespace": "Biome.Utils.Commands",
     "references": [
         "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
         "Unity.Pipeline.Editor"
     ],
     "includePlatforms": [
