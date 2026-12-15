@@ -5,6 +5,7 @@
         "Biome.Utils.Commands",
         "Biome.GameStates.Editor",
         "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
         "Unity.Pipeline.Editor"
     ],
     "includePlatforms": [

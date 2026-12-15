@@ -4,6 +4,7 @@
     "references": [
         "Biome.Utils.Commands",
         "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
